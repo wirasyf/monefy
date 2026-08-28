@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import '../models/wallet.dart';
+import '../database/db_helper.dart';
+
+class WalletProvider with ChangeNotifier {
+  List<WalletModel> _wallets = [];
+  bool _isLoading = false;
+
+  List<WalletModel> get wallets => _wallets;
+  bool get isLoading => _isLoading;
+
+  Future<void> fetchWallets() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _wallets = await DatabaseHelper.instance.getWallets();
+    } catch (e) {
+      _wallets = [];
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> addWallet(String name, String type) async {
+    final newWallet = WalletModel(name: name, type: type);
+    await DatabaseHelper.instance.createWallet(newWallet);
+    await fetchWallets();
+  }
+
+  Future<void> updateWallet(WalletModel wallet) async {
+    await DatabaseHelper.instance.updateWallet(wallet);
+    await fetchWallets();
+  }
+
+  Future<void> deleteWallet(int id) async {
+    await DatabaseHelper.instance.deleteWallet(id);
+    await fetchWallets();
+  }
+
+  WalletModel? getWalletById(int? id) {
+    if (id == null) return null;
+    try {
+      return _wallets.firstWhere((w) => w.id == id);
+    } catch (e) {
+      return null;
+    }
+  }
+}

@@ -1,0 +1,48 @@
+name: expense_tracker
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.3.0
+  path_provider: ^2.1.1
+  excel: ^3.0.0
+  share_plus: ^7.2.1
+  google_sign_in: ^6.2.1
+  googleapis: ^7.0.0
+  googleapis_auth: ^1.4.1
+  intl: ^0.19.0
+  provider: ^6.1.1
+  http: ^0.13.6
+  path: ^1.9.0
+  shared_preferences: ^2.3.2
+  sqflite_common_ffi_web: ^0.4.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon.png"
+
+flutter_native_splash:
+  color: "#88D66C"
+  image: "assets/icon.png"
+  android_12:
+    color: "#88D66C"
+    image: "assets/icon.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon.png

@@ -1,0 +1,111 @@
+import 'package:flutter/foundation.dart';
+import '../models/transaction.dart';
+import '../database/db_helper.dart';
+import '../utils/excel_exporter.dart';
+
+class TransactionProvider with ChangeNotifier {
+  List<TransactionModel> _allTransactions = [];
+  DateTime _selectedMonth = DateTime.now();
+  String _searchQuery = '';
+  int? _selectedWalletId;
+
+  DateTime get selectedMonth => _selectedMonth;
+  String get searchQuery => _searchQuery;
+  int? get selectedWalletId => _selectedWalletId;
+
+  List<TransactionModel> get transactions {
+    return _allTransactions.where((t) {
+      final matchesMonth = t.date.year == _selectedMonth.year && t.date.month == _selectedMonth.month;
+      final matchesWallet = _selectedWalletId == null || t.walletId == _selectedWalletId;
+      final matchesSearch = _searchQuery.isEmpty || 
+          t.notes.toLowerCase().contains(_searchQuery.toLowerCase()) || 
+          t.category.toLowerCase().contains(_searchQuery.toLowerCase());
+          
+      return matchesMonth && matchesWallet && matchesSearch;
+    }).toList();
+  }
+
+
+
+  double get totalIncome {
+    return transactions
+        .where((t) => t.type == 'Income')
+        .fold(0.0, (sum, item) => sum + item.amount);
+  }
+
+  double get totalExpense {
+    return transactions
+        .where((t) => t.type == 'Expense')
+        .fold(0.0, (sum, item) => sum + item.amount);
+  }
+
+  double get balance => totalIncome - totalExpense;
+
+  void previousMonth() {
+    _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
+    notifyListeners();
+  }
+
+  void nextMonth() {
+    _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1);
+    notifyListeners();
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setWalletFilter(int? walletId) {
+    _selectedWalletId = walletId;
+    notifyListeners();
+  }
+
+  Future<void> fetchTransactions() async {
+    _allTransactions = await DatabaseHelper.instance.readAllTransactions();
+    notifyListeners();
+  }
+
+  Future<void> addTransaction(TransactionModel transaction) async {
+    final newTransaction = await DatabaseHelper.instance.create(transaction);
+    _allTransactions.insert(0, newTransaction);
+    // Sort just to be safe
+    _allTransactions.sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+  }
+
+  Future<void> deleteTransaction(int id) async {
+    await DatabaseHelper.instance.delete(id);
+    _allTransactions.removeWhere((t) => t.id == id);
+    notifyListeners();
+  }
+
+  Future<void> updateTransaction(TransactionModel transaction) async {
+    await DatabaseHelper.instance.update(transaction);
+    final index = _allTransactions.indexWhere((t) => t.id == transaction.id);
+    if (index != -1) {
+      _allTransactions[index] = transaction;
+      _allTransactions.sort((a, b) => b.date.compareTo(a.date));
+      notifyListeners();
+    }
+  }
+
+  Future<void> exportToExcel() async {
+    if (_allTransactions.isNotEmpty) {
+      await ExcelExporter.exportToExcel(_allTransactions);
+    }
+  }
+
+  // Category management
+  Future<List<String>> getCategories(String type) async {
+    return await DatabaseHelper.instance.getCategories(type);
+  }
+
+  Future<void> addCategory(String name, String type) async {
+    await DatabaseHelper.instance.addCategory(name, type);
+  }
+
+  Future<void> deleteCategory(String name, String type) async {
+    await DatabaseHelper.instance.deleteCategory(name, type);
+  }
+}
