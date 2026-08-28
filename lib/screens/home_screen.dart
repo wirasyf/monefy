@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../providers/backup_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 import 'add_transaction_screen.dart';
@@ -37,14 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Row(
           children: [
             SizedBox(width: 8),
-            Text('Monefy', 
-            style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
-                        fontFamily: 'Poppins',
-                      ),
-            ),
+            Text('Monefy') 
           ],
         ),
         bottom: PreferredSize(
@@ -390,6 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                           onDismissed: (direction) {
                             txProvider.deleteTransaction(tx.id!);
+                            Provider.of<BackupProvider>(context, listen: false).backupDatabase();
                           },
                           child: GestureDetector(
                             onTap: () {

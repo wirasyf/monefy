@@ -6,6 +6,7 @@ import '../providers/settings_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 import '../widgets/neu_switch.dart';
+import '../utils/notification_helper.dart';
 import 'category_management_screen.dart';
 import 'wallet_management_screen.dart';
 
@@ -132,6 +133,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       settingsProvider.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
                     },
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // --- REMINDER SECTION ---
+          const Text(
+            'REMINDER',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          ),
+          const SizedBox(height: 10),
+          NeuCard(
+            color: theme.surface,
+            child: Column(
+              children: [
+                _buildSettingsTile(
+                  theme: theme,
+                  icon: Icons.notifications_outlined,
+                  title: 'Daily Reminder',
+                  subtitle: settingsProvider.isReminderEnabled
+                      ? 'Active at ${_formatTime(settingsProvider.reminderTime)}'
+                      : 'Remind to record expenses',
+                  trailingWidget: NeuSwitch(
+                    value: settingsProvider.isReminderEnabled,
+                    activeColor: theme.primary,
+                    onChanged: (val) async {
+                      await settingsProvider.setReminderEnabled(val);
+                      if (val) {
+                        await NotificationHelper.requestPermission();
+                        await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+                        if (!context.mounted) return;
+                        _showNotificationDialog(context, 'Reminder activated at ${_formatTime(settingsProvider.reminderTime)}', theme);
+                      } else {
+                        await NotificationHelper.cancelReminder();
+                        if (!context.mounted) return;
+                        _showNotificationDialog(context, 'Reminder disabled', theme);
+                      }
+                    },
+                  ),
+                ),
+                if (settingsProvider.isReminderEnabled) ...[
+                  _buildDivider(theme),
+                  _buildSettingsTile(
+                    theme: theme,
+                    icon: Icons.access_time,
+                    title: 'Reminder Time',
+                    subtitle: _formatTime(settingsProvider.reminderTime),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: settingsProvider.reminderTime,
+                        builder: (context, child) {
+                          return Theme(
+                            data: Theme.of(context).copyWith(
+                              colorScheme: ColorScheme.light(
+                                primary: theme.text,
+                                onPrimary: theme.primary,
+                                onSurface: theme.text,
+                              ),
+                            ),
+                            child: child!,
+                          );
+                        },
+                      );
+                      if (picked != null) {
+                        await settingsProvider.setReminderTime(picked);
+                        await NotificationHelper.scheduleDailyReminder(picked);
+                        if (!context.mounted) return;
+                        _showNotificationDialog(context, 'Reminder updated to ${_formatTime(picked)}', theme);
+                      }
+                    },
+                  ),
+                ],
+                _buildDivider(theme),
+                _buildSettingsTile(
+                  theme: theme,
+                  icon: Icons.notifications_active_outlined,
+                  title: 'Test Notification',
+                  subtitle: 'Tap to trigger a test notification instantly',
+                  onTap: () async {
+                    await NotificationHelper.testNotification();
+                  },
                 ),
               ],
             ),
@@ -419,5 +503,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 }

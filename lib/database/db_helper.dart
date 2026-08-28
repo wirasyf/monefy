@@ -125,6 +125,7 @@ CREATE TABLE wallets (
       category: transaction.category,
       amount: transaction.amount,
       notes: transaction.notes,
+      walletId: transaction.walletId,
     );
   }
 

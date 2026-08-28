@@ -6,13 +6,15 @@ import '../models/transaction.dart';
 import '../models/wallet.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../providers/backup_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? existingTransaction;
+  final String? defaultType;
   
-  const AddTransactionScreen({super.key, this.existingTransaction});
+  const AddTransactionScreen({super.key, this.existingTransaction, this.defaultType});
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -43,7 +45,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _notesController.text = widget.existingTransaction!.notes;
     } else {
       _selectedDate = DateTime.now();
-      _type = 'Expense';
+      _type = widget.defaultType ?? 'Expense';
     }
     _loadCategories();
     _loadWallets();
@@ -123,6 +125,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       } else {
         provider.addTransaction(tx);
       }
+      
+      Provider.of<BackupProvider>(context, listen: false).backupDatabase();
       Navigator.pop(context);
     }
   }

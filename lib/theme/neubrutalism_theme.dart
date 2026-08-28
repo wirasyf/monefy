@@ -84,16 +84,16 @@ class NeuTheme {
   static const Color _lightBorder = Color(0xFF1A1A2E);
 
   // Vibrant Neubrutalism Dark Colors (Cyberpunk/Neon vibe)
-  static const Color _darkPrimary = Color(0xFF4ADE80);
-  static const Color _darkSecondary = Color(0xFFFACC15);
-  static const Color _darkAccent = Color(0xFFF87171);
-  static const Color _darkPurple = Color(0xFFC084FC);
-  static const Color _darkBlue = Color(0xFF60A5FA);
-  static const Color _darkPink = Color(0xFFF472B6);
-  static const Color _darkBackground = Color(0xFF0F172A);
-  static const Color _darkSurface = Color(0xFF1E293B);
-  static const Color _darkText = Color(0xFFF8FAFC);
-  static const Color _darkBorder = Color(0xFF000000); // Pitch black border for contrast even in dark mode
+  static const Color _darkPrimary = Color(0xFF72C785);
+  static const Color _darkSecondary = Color(0xFFE2C464);
+  static const Color _darkAccent = Color(0xFFE87A7A);
+  static const Color _darkPurple = Color(0xFFB392F0);
+  static const Color _darkBlue = Color(0xFF73B4E3);
+  static const Color _darkPink = Color(0xFFF094C4);
+  static const Color _darkBackground = Color(0xFF242424);
+  static const Color _darkSurface = Color(0xFF323232);
+  static const Color _darkText = Color(0xFFF0F0F0);
+  static const Color _darkBorder = Color(0xFF080808);
 
   static const double borderWidth = 3.0;
   static const Offset shadowOffset = Offset(4, 4);
@@ -207,11 +207,11 @@ class NeuTheme {
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: _darkPrimary,
-        foregroundColor: _darkText,
+        foregroundColor: _darkBorder,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: _darkText,
+          color: _darkBorder,
           fontWeight: FontWeight.w900,
           fontSize: 24,
           fontFamily: 'Roboto',

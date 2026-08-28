@@ -8,10 +8,36 @@ import 'screens/home_screen.dart';
 import 'screens/pin_screen.dart';
 import 'theme/neubrutalism_theme.dart';
 
+import 'package:home_widget/home_widget.dart';
+import 'screens/add_transaction_screen.dart';
+import 'utils/notification_helper.dart';
+
+// Global key for navigation
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+// Store pending widget action to process after PIN unlock
+String? _pendingWidgetType;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize home widget
+  await HomeWidget.setAppGroupId('com.example.expense_tracker');
+
   final settingsProvider = SettingsProvider();
   await settingsProvider.loadSettings();
+
+  // Initialize notifications safely
+  try {
+    await NotificationHelper.initialize();
+    
+    // Schedule reminder if enabled
+    if (settingsProvider.isReminderEnabled) {
+      await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+    }
+  } catch (e) {
+    debugPrint('Error initializing notifications: $e');
+  }
 
   runApp(
     MultiProvider(
@@ -26,13 +52,59 @@ void main() async {
   );
 }
 
-class ExpenseTrackerApp extends StatelessWidget {
+class ExpenseTrackerApp extends StatefulWidget {
   const ExpenseTrackerApp({super.key});
+
+  @override
+  State<ExpenseTrackerApp> createState() => _ExpenseTrackerAppState();
+}
+
+class _ExpenseTrackerAppState extends State<ExpenseTrackerApp> {
+  @override
+  void initState() {
+    super.initState();
+    _checkForWidgetLaunch();
+    HomeWidget.widgetClicked.listen(_launchedFromWidget);
+  }
+
+  void _checkForWidgetLaunch() {
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_launchedFromWidget);
+  }
+
+  void _launchedFromWidget(Uri? uri) {
+    if (uri != null && uri.scheme == 'monefy' && uri.host == 'add') {
+      final type = uri.queryParameters['type'] ?? 'Expense';
+      final settings = Provider.of<SettingsProvider>(context, listen: false);
+
+      if (settings.isPinEnabled && settings.pin != null) {
+        // PIN is active — store the pending action, PIN screen will handle after unlock
+        _pendingWidgetType = type;
+      } else {
+        // No PIN — navigate directly
+        _navigateToAddTransaction(type);
+      }
+    }
+  }
+
+  void _navigateToAddTransaction(String type) {
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (navigatorKey.currentState != null) {
+        navigatorKey.currentState!.push(
+          MaterialPageRoute(
+            builder: (context) => AddTransactionScreen(
+              defaultType: type,
+            ),
+          ),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<SettingsProvider>().themeMode;
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Monefy',
       theme: NeuTheme.lightTheme,
       darkTheme: NeuTheme.darkTheme,
@@ -74,6 +146,22 @@ class _AppLockWrapperState extends State<AppLockWrapper> {
           setState(() {
             _isLocked = false;
           });
+          // After unlocking, check if there is a pending widget action
+          if (_pendingWidgetType != null) {
+            final type = _pendingWidgetType!;
+            _pendingWidgetType = null;
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (navigatorKey.currentState != null) {
+                navigatorKey.currentState!.push(
+                  MaterialPageRoute(
+                    builder: (context) => AddTransactionScreen(
+                      defaultType: type,
+                    ),
+                  ),
+                );
+              }
+            });
+          }
         },
       );
     }
