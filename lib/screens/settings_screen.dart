@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final statusMessage = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
                         if (!context.mounted) return;
                         if (!statusMessage.startsWith('Gagal')) {
-                          _showNotificationDialog(context, statusMessage, theme);
+                          _showNotificationDialog(context, 'Reminder activated at ${_formatTime(settingsProvider.reminderTime)}', theme);
                         } else {
                           _showNotificationDialog(context, statusMessage, theme, isError: true);
                         }
@@ -214,7 +214,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final statusMessage = await NotificationHelper.scheduleDailyReminder(picked);
                         if (!context.mounted) return;
                         if (!statusMessage.startsWith('Gagal')) {
-                          _showNotificationDialog(context, 'Updated & $statusMessage', theme);
+                          _showNotificationDialog(context, 'Reminder updated to ${_formatTime(picked)}', theme);
                         } else {
                           _showNotificationDialog(context, statusMessage, theme, isError: true);
                         }
@@ -222,16 +222,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ],
-                _buildDivider(theme),
-                _buildSettingsTile(
-                  theme: theme,
-                  icon: Icons.notifications_active_outlined,
-                  title: 'Test Notification',
-                  subtitle: 'Tap to trigger a test notification instantly',
-                  onTap: () async {
-                    await NotificationHelper.testNotification();
-                  },
-                ),
               ],
             ),
           ),

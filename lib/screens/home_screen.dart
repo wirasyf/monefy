@@ -17,6 +17,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _isBalanceHidden = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,13 +82,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'TOTAL BALANCE',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
-                        ),
+                      Row(
+                        children: [
+                          const Text(
+                            'TOTAL BALANCE',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _isBalanceHidden = !_isBalanceHidden;
+                              });
+                            },
+                            child: Icon(
+                              _isBalanceHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              size: 18,
+                              color: theme.text,
+                            ),
+                          ),
+                        ],
                       ),
                       Row(
                         children: [
@@ -134,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      currencyFormat.format(txProvider.balance),
+                      _isBalanceHidden ? 'Rp •••••••' : currencyFormat.format(txProvider.balance),
                       style: const TextStyle(
                         fontSize: 36,
                         fontWeight: FontWeight.w900,
@@ -170,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        currencyFormat.format(txProvider.totalIncome),
+                                        _isBalanceHidden ? 'Rp •••••' : currencyFormat.format(txProvider.totalIncome),
                                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                                       ),
                                     ),
@@ -207,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        currencyFormat.format(txProvider.totalExpense),
+                                        _isBalanceHidden ? 'Rp •••••' : currencyFormat.format(txProvider.totalExpense),
                                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                                       ),
                                     ),

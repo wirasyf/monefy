@@ -1,4 +1,4 @@
-package com.example.expense_tracker
+package com.wirawrr.monefy
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

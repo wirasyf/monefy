@@ -22,7 +22,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   // Initialize home widget
-  await HomeWidget.setAppGroupId('com.example.expense_tracker');
+  await HomeWidget.setAppGroupId('com.wirawrr.monefy');
 
   final settingsProvider = SettingsProvider();
   await settingsProvider.loadSettings();
@@ -48,19 +48,19 @@ void main() async {
         ChangeNotifierProvider(create: (_) => BackupProvider()),
         ChangeNotifierProvider.value(value: settingsProvider),
       ],
-      child: const ExpenseTrackerApp(),
+      child: const MonefyApp(),
     ),
   );
 }
 
-class ExpenseTrackerApp extends StatefulWidget {
-  const ExpenseTrackerApp({super.key});
+class MonefyApp extends StatefulWidget {
+  const MonefyApp({super.key});
 
   @override
-  State<ExpenseTrackerApp> createState() => _ExpenseTrackerAppState();
+  State<MonefyApp> createState() => _MonefyAppState();
 }
 
-class _ExpenseTrackerAppState extends State<ExpenseTrackerApp> {
+class _MonefyAppState extends State<MonefyApp> {
   @override
   void initState() {
     super.initState();

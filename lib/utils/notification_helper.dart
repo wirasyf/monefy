@@ -114,25 +114,4 @@ class NotificationHelper {
   static Future<void> cancelReminder() async {
     await _plugin.cancel(0);
   }
-
-  // Method untuk testing notifikasi secara langsung
-  static Future<void> testNotification() async {
-    const androidDetails = AndroidNotificationDetails(
-      'daily_reminder',
-      'Daily Reminder',
-      channelDescription: 'Pengingat harian untuk mencatat pengeluaran',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-    );
-    const notificationDetails = NotificationDetails(android: androidDetails);
-
-    await _plugin.show(
-      1, // ID berbeda dari reminder harian
-      'Test Notifikasi Monefy',
-      'Jika Anda melihat ini, sistem notifikasi berfungsi! 🎉',
-      notificationDetails,
-    );
-  }
 }
-

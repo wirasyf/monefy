@@ -48,62 +48,55 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
                     final wallet = provider.wallets[index];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: NeuCard(
-                        color: theme.surface,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: NeuTheme.neuDecoration(context, color: theme.primary, offset: const Offset(2, 2)),
-                              child: const Icon(Icons.account_balance_wallet, color: Colors.white, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    wallet.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                                  ),
-                                  Text(
-                                    wallet.type,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: theme.text.withValues(alpha: 0.6),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
+                      child: GestureDetector(
+                        onTap: () => _showEditBalanceDialog(context, wallet, theme),
+                        child: NeuCard(
+                          color: theme.surface,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: NeuTheme.neuDecoration(context, color: theme.primary, offset: const Offset(2, 2)),
+                                child: const Icon(Icons.account_balance_wallet, color: Colors.white, size: 20),
                               ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  currencyFormat.format(wallet.currentBalance),
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    IconButton(
-                                      icon: Icon(Icons.edit_outlined, color: theme.text, size: 20),
-                                      onPressed: () => _showEditBalanceDialog(context, wallet, theme),
-                                      tooltip: 'Edit Saldo Awal',
+                                    Text(
+                                      wallet.name,
+                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                                     ),
-                                    if (wallet.id != 1)
-                                      IconButton(
-                                        icon: Icon(Icons.delete_outline, color: theme.accent, size: 20),
-                                        onPressed: () => _showDeleteDialog(context, wallet.id!, wallet.name, theme),
+                                    Text(
+                                      wallet.type,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.text.withValues(alpha: 0.6),
+                                        fontWeight: FontWeight.w500,
                                       ),
+                                    ),
                                   ],
                                 ),
-                              ],
-                            ),
-                          ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    currencyFormat.format(wallet.currentBalance),
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                                  ),
+                                  if (wallet.id != 1)
+                                    IconButton(
+                                      icon: Icon(Icons.delete_outline, color: theme.accent, size: 20),
+                                      onPressed: () => _showDeleteDialog(context, wallet.id!, wallet.name, theme),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
