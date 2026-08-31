@@ -33,7 +33,8 @@ void main() async {
     
     // Schedule reminder if enabled
     if (settingsProvider.isReminderEnabled) {
-      await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+      final status = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+      debugPrint('[Main] Auto-schedule status: $status');
     }
   } catch (e) {
     debugPrint('Error initializing notifications: $e');

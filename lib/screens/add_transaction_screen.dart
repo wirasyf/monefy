@@ -31,6 +31,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   List<String> _categories = [];
   
   int? _walletId;
+  int? _toWalletId;
   List<WalletModel> _wallets = [];
 
   @override
@@ -63,6 +64,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
       if (_walletId == null && _wallets.isNotEmpty) {
         _walletId = _wallets.first.id;
+        _toWalletId = _wallets.length > 1 ? _wallets[1].id : _wallets.first.id;
       }
     });
   }
@@ -99,31 +101,49 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   void _submitData() {
     if (_formKey.currentState!.validate()) {
-      if (_category == null) {
+      if (_type != 'Transfer' && _category == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please select a category')),
         );
         return;
       }
+      
       final rawAmount = _amountController.text.replaceAll('.', '');
       final amount = double.parse(rawAmount);
       final notes = _notesController.text;
 
-      final tx = TransactionModel(
-        id: widget.existingTransaction?.id,
-        date: _selectedDate,
-        type: _type,
-        category: _category!,
-        amount: amount,
-        notes: notes,
-        walletId: _walletId,
-      );
-
       final provider = Provider.of<TransactionProvider>(context, listen: false);
-      if (widget.existingTransaction != null) {
-        provider.updateTransaction(tx);
+
+      if (_type == 'Transfer') {
+        if (_walletId == _toWalletId) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Source and destination wallets must be different')),
+          );
+          return;
+        }
+        provider.processTransfer(
+          fromWalletId: _walletId!,
+          toWalletId: _toWalletId!,
+          amount: amount,
+          date: _selectedDate,
+          notes: notes,
+        );
       } else {
-        provider.addTransaction(tx);
+        final tx = TransactionModel(
+          id: widget.existingTransaction?.id,
+          date: _selectedDate,
+          type: _type,
+          category: _category!,
+          amount: amount,
+          notes: notes,
+          walletId: _walletId,
+        );
+
+        if (widget.existingTransaction != null) {
+          provider.updateTransaction(tx);
+        } else {
+          provider.addTransaction(tx);
+        }
       }
       
       Provider.of<BackupProvider>(context, listen: false).backupDatabase();
@@ -242,7 +262,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       onTap: () => _onTypeChanged('Income'),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: NeuTheme.neuDecoration(context, 
                           color: _type == 'Income' ? theme.primary : theme.surface,
                           offset: _type == 'Income' ? const Offset(2, 2) : NeuTheme.shadowOffset,
@@ -250,21 +270,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.arrow_downward_rounded, size: 20, color: theme.text),
-                            const SizedBox(width: 6),
-                            const Text('Income', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                            Icon(Icons.arrow_downward_rounded, size: 16, color: theme.text),
+                            const SizedBox(width: 4),
+                            const Text('Income', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: GestureDetector(
                       onTap: () => _onTypeChanged('Expense'),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: NeuTheme.neuDecoration(context, 
                           color: _type == 'Expense' ? theme.accent : theme.surface,
                           offset: _type == 'Expense' ? const Offset(2, 2) : NeuTheme.shadowOffset,
@@ -272,9 +292,31 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.arrow_upward_rounded, size: 20, color: theme.text),
-                            const SizedBox(width: 6),
-                            const Text('Expense', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                            Icon(Icons.arrow_upward_rounded, size: 16, color: theme.text),
+                            const SizedBox(width: 4),
+                            const Text('Expense', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _onTypeChanged('Transfer'),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: NeuTheme.neuDecoration(context, 
+                          color: _type == 'Transfer' ? theme.blue : theme.surface,
+                          offset: _type == 'Transfer' ? const Offset(2, 2) : NeuTheme.shadowOffset,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.swap_horiz_rounded, size: 16, color: theme.text),
+                            const SizedBox(width: 4),
+                            const Text('Transfer', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -314,9 +356,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 24),
 
               // Wallet Dropdown
-              const Text(
-                'WALLET',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Text(
+                _type == 'Transfer' ? 'FROM WALLET' : 'WALLET',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
               Container(
@@ -350,60 +392,100 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               const SizedBox(height: 24),
 
+              if (_type == 'Transfer') ...[
+                const Text(
+                  'TO WALLET',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _toWalletId,
+                      isExpanded: true,
+                      icon: Icon(Icons.arrow_drop_down, color: theme.text),
+                      style: TextStyle(
+                        color: theme.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                      hint: const Text('Select destination'),
+                      onChanged: (int? newValue) {
+                        setState(() {
+                          _toWalletId = newValue;
+                        });
+                      },
+                      items: _wallets.map<DropdownMenuItem<int>>((WalletModel w) {
+                        return DropdownMenuItem<int>(
+                          value: w.id,
+                          child: Text(w.name),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+
               // Category Dropdown
-              const Text(
-                'CATEGORY',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: NeuTheme.neuDecoration(context, color: theme.surface),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _category,
-                          isExpanded: true,
-                          icon: Icon(Icons.arrow_drop_down, color: theme.text),
-                          style: TextStyle(
-                            color: theme.text,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
+              if (_type != 'Transfer') ...[
+                const Text(
+                  'CATEGORY',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _category,
+                            isExpanded: true,
+                            icon: Icon(Icons.arrow_drop_down, color: theme.text),
+                            style: TextStyle(
+                              color: theme.text,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
+                            hint: const Text('Select category'),
+                            onChanged: (String? newValue) {
+                              setState(() {
+                                _category = newValue;
+                              });
+                            },
+                            items: _categories.map<DropdownMenuItem<String>>((String value) {
+                              return DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(value),
+                              );
+                            }).toList(),
                           ),
-                          hint: const Text('Select category'),
-                          onChanged: (String? newValue) {
-                            setState(() {
-                              _category = newValue;
-                            });
-                          },
-                          items: _categories.map<DropdownMenuItem<String>>((String value) {
-                            return DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(value),
-                            );
-                          }).toList(),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Add Category Button
-                  GestureDetector(
-                    onTap: _showAddCategoryDialog,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: NeuTheme.neuDecoration(context, color: theme.purple),
-                      child: Icon(Icons.add, color: theme.text, size: 24),
+                    const SizedBox(width: 10),
+                    // Add Category Button
+                    GestureDetector(
+                      onTap: _showAddCategoryDialog,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: NeuTheme.neuDecoration(context, color: theme.purple),
+                        child: Icon(Icons.add, color: theme.text, size: 24),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
+                  ],
+                ),
+                const SizedBox(height: 24),
+              ],
 
               // Amount
               const Text(

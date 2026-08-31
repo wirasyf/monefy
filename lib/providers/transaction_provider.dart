@@ -74,6 +74,36 @@ class TransactionProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> processTransfer({
+    required int fromWalletId,
+    required int toWalletId,
+    required double amount,
+    required DateTime date,
+    required String notes,
+  }) async {
+    // 1. Expense from source wallet
+    final expenseTx = TransactionModel(
+      date: date,
+      type: 'Expense',
+      category: 'Transfer',
+      amount: amount,
+      notes: notes.isEmpty ? 'Transfer Out' : notes,
+      walletId: fromWalletId,
+    );
+    await addTransaction(expenseTx);
+
+    // 2. Income to destination wallet
+    final incomeTx = TransactionModel(
+      date: date,
+      type: 'Income',
+      category: 'Transfer',
+      amount: amount,
+      notes: notes.isEmpty ? 'Transfer In' : notes,
+      walletId: toWalletId,
+    );
+    await addTransaction(incomeTx);
+  }
+
   Future<void> deleteTransaction(int id) async {
     await DatabaseHelper.instance.delete(id);
     _allTransactions.removeWhere((t) => t.id == id);

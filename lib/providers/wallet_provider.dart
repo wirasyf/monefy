@@ -23,9 +23,21 @@ class WalletProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addWallet(String name, String type) async {
-    final newWallet = WalletModel(name: name, type: type);
+  Future<void> addWallet(String name, String type, {double initialBalance = 0.0}) async {
+    final newWallet = WalletModel(name: name, type: type, balance: initialBalance);
     await DatabaseHelper.instance.createWallet(newWallet);
+    await fetchWallets();
+  }
+
+  Future<void> updateInitialBalance(WalletModel wallet, double newBalance) async {
+    final updatedWallet = WalletModel(
+      id: wallet.id,
+      name: wallet.name,
+      type: wallet.type,
+      balance: newBalance,
+      currentBalance: wallet.currentBalance,
+    );
+    await DatabaseHelper.instance.updateWallet(updatedWallet);
     await fetchWallets();
   }
 

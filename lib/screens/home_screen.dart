@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
             margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(2, 2)),
             child: IconButton(
-              icon: const Icon(Icons.settings, size: 22),
+              icon: Icon(Icons.settings, size: 22, color: theme.text),
               onPressed: () {
                 Navigator.push(
                   context,

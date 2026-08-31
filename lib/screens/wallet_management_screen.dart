@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/wallet_provider.dart';
+import '../models/wallet.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
+import 'package:intl/intl.dart';
 
 class WalletManagementScreen extends StatefulWidget {
   const WalletManagementScreen({super.key});
@@ -24,6 +26,7 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
   Widget build(BuildContext context) {
     final theme = NeuTheme.of(context);
     final provider = Provider.of<WalletProvider>(context);
+    final currencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
     return Scaffold(
       appBar: AppBar(
@@ -76,13 +79,30 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
                                 ],
                               ),
                             ),
-                            if (wallet.id != 1) // Don't allow deleting default Tunai wallet
-                              IconButton(
-                                icon: Icon(Icons.delete_outline, color: theme.accent),
-                                onPressed: () {
-                                  _showDeleteDialog(context, wallet.id!, wallet.name, theme);
-                                },
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  currencyFormat.format(wallet.currentBalance),
+                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(Icons.edit_outlined, color: theme.text, size: 20),
+                                      onPressed: () => _showEditBalanceDialog(context, wallet, theme),
+                                      tooltip: 'Edit Saldo Awal',
+                                    ),
+                                    if (wallet.id != 1)
+                                      IconButton(
+                                        icon: Icon(Icons.delete_outline, color: theme.accent, size: 20),
+                                        onPressed: () => _showDeleteDialog(context, wallet.id!, wallet.name, theme),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -106,6 +126,7 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
 
   void _showAddDialog(BuildContext context, NeuThemeExtension theme) {
     final nameController = TextEditingController();
+    final balanceController = TextEditingController();
     String selectedType = 'Cash';
 
     showDialog(
@@ -129,6 +150,21 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
                     hintText: 'Wallet Name',
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                child: TextField(
+                  controller: balanceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    hintText: 'Saldo Awal (Opsional)',
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    prefixText: 'Rp ',
                   ),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
@@ -165,8 +201,9 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
             TextButton(
               onPressed: () {
                 if (nameController.text.trim().isNotEmpty) {
+                  final initialBalance = double.tryParse(balanceController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0.0;
                   Provider.of<WalletProvider>(context, listen: false)
-                      .addWallet(nameController.text.trim(), selectedType);
+                      .addWallet(nameController.text.trim(), selectedType, initialBalance: initialBalance);
                   Navigator.pop(ctx);
                 }
               },
@@ -174,6 +211,60 @@ class _WalletManagementScreenState extends State<WalletManagementScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showEditBalanceDialog(BuildContext context, WalletModel wallet, NeuThemeExtension theme) {
+    final balanceController = TextEditingController(
+      text: wallet.balance > 0 ? wallet.balance.toInt().toString() : '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: theme.border, width: 3),
+          borderRadius: BorderRadius.circular(0),
+        ),
+        title: const Text('Edit Saldo Awal', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Masukkan nominal saldo saat ini untuk dompet ini:', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 12),
+            Container(
+              decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+              child: TextField(
+                controller: balanceController,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  hintText: 'Nominal Saldo Awal',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  prefixText: 'Rp ',
+                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+          ),
+          TextButton(
+            onPressed: () {
+              final newBalance = double.tryParse(balanceController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0.0;
+              Provider.of<WalletProvider>(context, listen: false).updateInitialBalance(wallet, newBalance);
+              Navigator.pop(ctx);
+            },
+            child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: theme.primary)),
+          ),
+        ],
       ),
     );
   }

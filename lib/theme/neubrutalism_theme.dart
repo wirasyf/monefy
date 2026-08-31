@@ -217,6 +217,28 @@ class NeuTheme {
           fontFamily: 'Roboto',
         ),
       ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: _darkBackground,
+        hourMinuteTextColor: _darkText,
+        hourMinuteColor: _darkSurface,
+        dayPeriodTextColor: _darkText,
+        dayPeriodColor: _darkSurface,
+        dialHandColor: _darkPrimary,
+        dialBackgroundColor: _darkSurface,
+        dialTextColor: _darkText,
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: _darkBackground,
+        headerBackgroundColor: _darkPrimary,
+        headerForegroundColor: _darkBorder,
+        dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return _darkBorder; // Text color when selected
+          }
+          return _darkText; // Default text color
+        }),
+        todayForegroundColor: WidgetStateProperty.all(_darkPrimary),
+      ),
       extensions: [darkThemeExtension],
     );
   }

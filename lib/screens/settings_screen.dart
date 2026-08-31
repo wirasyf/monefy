@@ -160,13 +160,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: settingsProvider.isReminderEnabled,
                     activeColor: theme.primary,
                     onChanged: (val) async {
-                      await settingsProvider.setReminderEnabled(val);
                       if (val) {
-                        await NotificationHelper.requestPermission();
-                        await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+                        final permissionGranted = await NotificationHelper.requestPermission();
                         if (!context.mounted) return;
-                        _showNotificationDialog(context, 'Reminder activated at ${_formatTime(settingsProvider.reminderTime)}', theme);
+                        if (!permissionGranted) {
+                          // Permission denied — revert the toggle
+                          _showNotificationDialog(context, 'Alarm permission denied. Please enable "Alarms & reminders" in app settings.', theme, isError: true);
+                          return;
+                        }
+                        await settingsProvider.setReminderEnabled(true);
+                        final statusMessage = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+                        if (!context.mounted) return;
+                        if (!statusMessage.startsWith('Gagal')) {
+                          _showNotificationDialog(context, statusMessage, theme);
+                        } else {
+                          _showNotificationDialog(context, statusMessage, theme, isError: true);
+                        }
                       } else {
+                        await settingsProvider.setReminderEnabled(false);
                         await NotificationHelper.cancelReminder();
                         if (!context.mounted) return;
                         _showNotificationDialog(context, 'Reminder disabled', theme);
@@ -200,9 +211,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                       if (picked != null) {
                         await settingsProvider.setReminderTime(picked);
-                        await NotificationHelper.scheduleDailyReminder(picked);
+                        final statusMessage = await NotificationHelper.scheduleDailyReminder(picked);
                         if (!context.mounted) return;
-                        _showNotificationDialog(context, 'Reminder updated to ${_formatTime(picked)}', theme);
+                        if (!statusMessage.startsWith('Gagal')) {
+                          _showNotificationDialog(context, 'Updated & $statusMessage', theme);
+                        } else {
+                          _showNotificationDialog(context, statusMessage, theme, isError: true);
+                        }
                       }
                     },
                   ),

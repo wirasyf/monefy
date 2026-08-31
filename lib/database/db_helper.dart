@@ -183,8 +183,21 @@ CREATE TABLE wallets (
   // Wallet CRUD
   Future<List<WalletModel>> getWallets() async {
     final db = await instance.database;
-    final result = await db.query('wallets', orderBy: 'id ASC');
-    return result.map((json) => WalletModel.fromMap(json)).toList();
+    final result = await db.rawQuery('''
+      SELECT 
+        w.*,
+        w.balance + IFNULL(SUM(CASE WHEN t.type = 'Income' THEN t.amount ELSE 0 END), 0) 
+                  - IFNULL(SUM(CASE WHEN t.type = 'Expense' THEN t.amount ELSE 0 END), 0) as computed_balance
+      FROM wallets w
+      LEFT JOIN transactions t ON w.id = t.wallet_id
+      GROUP BY w.id
+      ORDER BY w.id ASC
+    ''');
+    
+    return result.map((json) {
+      final computedBalance = (json['computed_balance'] as num?)?.toDouble() ?? 0.0;
+      return WalletModel.fromMap(json, computedBalance: computedBalance);
+    }).toList();
   }
 
   Future<WalletModel> createWallet(WalletModel wallet) async {
