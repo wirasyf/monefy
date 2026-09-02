@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/backup_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 import '../widgets/neu_switch.dart';
 import '../utils/notification_helper.dart';
+import '../utils/translations.dart';
 import 'category_management_screen.dart';
 import 'wallet_management_screen.dart';
 
@@ -23,11 +25,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = NeuTheme.of(context);
     final backupProvider = Provider.of<BackupProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
+    final walletProvider = Provider.of<WalletProvider>(context);
     final settingsProvider = Provider.of<SettingsProvider>(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text('Settings'.tr(context)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: Container(color: theme.border, height: 3),
@@ -37,9 +40,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // --- ACCOUNT SECTION ---
-          const Text(
-            'ACCOUNT',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'ACCOUNT'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -51,22 +54,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   theme: theme,
                   icon: Icons.account_circle_outlined,
                   title: backupProvider.currentUser != null
-                      ? 'Signed in as'
-                      : 'Sign in with Google',
-                  subtitle: backupProvider.currentUser?.email ?? 'Connect to Google Drive',
+                      ? 'Signed in as'.tr(context)
+                      : 'Sign in with Google'.tr(context),
+                  subtitle: backupProvider.currentUser?.email ?? 'Connect to Google Drive'.tr(context),
                   trailingWidget: backupProvider.currentUser != null
                       ? GestureDetector(
                           onTap: () async {
                             await backupProvider.signOut();
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Signed out')),
+                              SnackBar(content: Text('Signed out'.tr(context))),
                             );
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: NeuTheme.neuDecoration(context, color: theme.accent, offset: const Offset(2, 2)),
-                            child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                            child: Text('Sign Out'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                           ),
                         )
                       : GestureDetector(
@@ -76,7 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: NeuTheme.neuDecoration(context, color: theme.primary, offset: const Offset(2, 2)),
-                            child: const Text('Sign In', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                            child: Text('Sign In'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
                           ),
                         ),
                 ),
@@ -86,9 +89,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // --- PREFERENCES SECTION ---
-          const Text(
-            'PREFERENCES',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'PREFERENCES'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -97,9 +100,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _buildSettingsTile(
                   theme: theme,
+                  icon: Icons.language,
+                  title: 'Language'.tr(context),
+                  subtitle: 'Change app language'.tr(context),
+                  trailingWidget: DropdownButton<String>(
+                    value: settingsProvider.language,
+                    items: const [
+                      DropdownMenuItem(value: 'id', child: Text('Bahasa Indonesia')),
+                      DropdownMenuItem(value: 'en', child: Text('English')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        settingsProvider.setLanguage(val);
+                        _showNotificationDialog(context, val == 'en' ? 'Language changed to English' : 'Bahasa diubah ke Bahasa Indonesia', theme);
+                      }
+                    },
+                    underline: const SizedBox(),
+                  ),
+                ),
+                _buildDivider(theme),
+                _buildSettingsTile(
+                  theme: theme,
                   icon: Icons.category_outlined,
-                  title: 'Manage Categories',
-                  subtitle: 'Add or remove transaction categories',
+                  title: 'Manage Categories'.tr(context),
+                  subtitle: 'Add or remove transaction categories'.tr(context),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -111,8 +135,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.account_balance_wallet_outlined,
-                  title: 'Manage Wallets',
-                  subtitle: 'Add or remove wallets',
+                  title: 'Manage Wallets'.tr(context),
+                  subtitle: 'Add or remove wallets'.tr(context),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -124,8 +148,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.dark_mode_outlined,
-                  title: 'Dark Mode',
-                  subtitle: 'Toggle dark mode appearance',
+                  title: 'Dark Mode'.tr(context),
+                  subtitle: 'Toggle dark mode appearance'.tr(context),
                   trailingWidget: NeuSwitch(
                     value: settingsProvider.themeMode == ThemeMode.dark,
                     activeColor: theme.primary,
@@ -140,9 +164,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // --- REMINDER SECTION ---
-          const Text(
-            'REMINDER',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'REMINDER'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -152,10 +176,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.notifications_outlined,
-                  title: 'Daily Reminder',
+                  title: 'Daily Reminder'.tr(context),
                   subtitle: settingsProvider.isReminderEnabled
-                      ? 'Active at ${_formatTime(settingsProvider.reminderTime)}'
-                      : 'Remind to record expenses',
+                      ? '${'Active at'.tr(context)} ${_formatTime(settingsProvider.reminderTime)}'
+                      : 'Remind to record expenses'.tr(context),
                   trailingWidget: NeuSwitch(
                     value: settingsProvider.isReminderEnabled,
                     activeColor: theme.primary,
@@ -164,15 +188,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final permissionGranted = await NotificationHelper.requestPermission();
                         if (!context.mounted) return;
                         if (!permissionGranted) {
-                          // Permission denied — revert the toggle
-                          _showNotificationDialog(context, 'Alarm permission denied. Please enable "Alarms & reminders" in app settings.', theme, isError: true);
+                          // Notification permission denied — revert the toggle
+                          _showNotificationDialog(context, 'Notification permission denied. Please enable notifications in app settings.'.tr(context), theme, isError: true);
                           return;
                         }
+                        final bodyText = 'Have you recorded your expenses today?'.tr(context);
                         await settingsProvider.setReminderEnabled(true);
-                        final statusMessage = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+                        final statusMessage = await NotificationHelper.scheduleDailyReminder(
+                          settingsProvider.reminderTime,
+                          'Monefy',
+                          bodyText,
+                        );
                         if (!context.mounted) return;
-                        if (!statusMessage.startsWith('Gagal')) {
-                          _showNotificationDialog(context, 'Reminder activated at ${_formatTime(settingsProvider.reminderTime)}', theme);
+                        if (!statusMessage.startsWith('Failed') && !statusMessage.startsWith('Gagal')) {
+                          _showNotificationDialog(context, '${'Reminder activated at'.tr(context)} ${_formatTime(settingsProvider.reminderTime)}', theme);
                         } else {
                           _showNotificationDialog(context, statusMessage, theme, isError: true);
                         }
@@ -180,7 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         await settingsProvider.setReminderEnabled(false);
                         await NotificationHelper.cancelReminder();
                         if (!context.mounted) return;
-                        _showNotificationDialog(context, 'Reminder disabled', theme);
+                        _showNotificationDialog(context, 'Reminder disabled'.tr(context), theme);
                       }
                     },
                   ),
@@ -190,7 +219,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildSettingsTile(
                     theme: theme,
                     icon: Icons.access_time,
-                    title: 'Reminder Time',
+                    title: 'Reminder Time'.tr(context),
                     subtitle: _formatTime(settingsProvider.reminderTime),
                     onTap: () async {
                       final picked = await showTimePicker(
@@ -210,11 +239,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       );
                       if (picked != null) {
-                        await settingsProvider.setReminderTime(picked);
-                        final statusMessage = await NotificationHelper.scheduleDailyReminder(picked);
                         if (!context.mounted) return;
-                        if (!statusMessage.startsWith('Gagal')) {
-                          _showNotificationDialog(context, 'Reminder updated to ${_formatTime(picked)}', theme);
+                        final bodyText = 'Have you recorded your expenses today?'.tr(context);
+                        await settingsProvider.setReminderTime(picked);
+                        final statusMessage = await NotificationHelper.scheduleDailyReminder(
+                          picked,
+                          'Monefy',
+                          bodyText,
+                        );
+                        if (!context.mounted) return;
+                        if (!statusMessage.startsWith('Failed') && !statusMessage.startsWith('Gagal')) {
+                          _showNotificationDialog(context, '${'Reminder updated to'.tr(context)} ${_formatTime(picked)}', theme);
                         } else {
                           _showNotificationDialog(context, statusMessage, theme, isError: true);
                         }
@@ -228,9 +263,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // --- DATA SECTION ---
-          const Text(
-            'DATA',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'DATA'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -241,16 +276,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.cloud_upload_outlined,
-                  title: 'Backup to Google Drive',
-                  subtitle: 'Upload your data to the cloud',
+                  title: 'Backup to Google Drive'.tr(context),
+                  subtitle: 'Upload your data to the cloud'.tr(context),
                   onTap: () async {
                     if (backupProvider.currentUser == null) {
-                      _showNotificationDialog(context, 'Please sign in with Google first', theme, isError: true);
+                      _showNotificationDialog(context, 'Please sign in with Google first'.tr(context), theme, isError: true);
                       return;
                     }
                     await backupProvider.backupDatabase();
                     if (!context.mounted) return;
-                    _showNotificationDialog(context, 'Backup Completed!', theme);
+                    _showNotificationDialog(context, 'Backup Completed!'.tr(context), theme);
                   },
                 ),
                 _buildDivider(theme),
@@ -258,13 +293,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.cloud_download_outlined,
-                  title: 'Restore from Google Drive',
-                  subtitle: 'Download backup from the cloud',
+                  title: 'Restore from Google Drive'.tr(context),
+                  subtitle: 'Download backup from the cloud'.tr(context),
                   onTap: () async {
                     if (backupProvider.currentUser == null) {
-                      _showNotificationDialog(context, 'Please sign in with Google first', theme, isError: true);
+                      _showNotificationDialog(context, 'Please sign in with Google first'.tr(context), theme, isError: true);
                       return;
                     }
+                    
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (ctx) => const Center(child: CircularProgressIndicator()),
+                    );
+
+                    final backups = await backupProvider.getAvailableBackups();
+                    
+                    if (!context.mounted) return;
+                    Navigator.pop(context); // Close loading dialog
+
+                    if (backups.isEmpty) {
+                      _showNotificationDialog(context, 'No backups found on Google Drive'.tr(context), theme, isError: true);
+                      return;
+                    }
+
+                    final selectedFileId = await showDialog<String>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(color: theme.border, width: 3),
+                          borderRadius: BorderRadius.circular(0),
+                        ),
+                        title: Text('Select Backup'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
+                        content: SizedBox(
+                          width: double.maxFinite,
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: backups.length,
+                            separatorBuilder: (context, index) => Divider(color: theme.border.withValues(alpha: 0.1)),
+                            itemBuilder: (context, index) {
+                              final file = backups[index];
+                              final dateStr = file.createdTime != null 
+                                  ? file.createdTime!.toLocal().toString().split('.')[0] 
+                                  : 'Unknown date'.tr(context);
+                              return ListTile(
+                                title: Text(file.name ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                subtitle: Text(dateStr, style: const TextStyle(fontSize: 12)),
+                                onTap: () => Navigator.pop(ctx, file.id),
+                              );
+                            },
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, null),
+                            child: Text('Cancel'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (selectedFileId == null) return;
+                    if (!context.mounted) return;
+
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
@@ -272,19 +363,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           side: BorderSide(color: theme.border, width: 3),
                           borderRadius: BorderRadius.circular(0),
                         ),
-                        title: const Text('Restore data?', style: TextStyle(fontWeight: FontWeight.w900)),
-                        content: const Text('This will replace all current data with the backup.'),
+                        title: Text('Restore data?'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
+                        content: Text('This will replace all current data with the backup.'.tr(context)),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold))),
-                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restore', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold))),
+                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Restore'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
                         ],
                       ),
                     );
+                    
                     if (confirm == true) {
-                      await backupProvider.restoreDatabase();
-                      await txProvider.fetchTransactions();
                       if (!context.mounted) return;
-                      _showNotificationDialog(context, 'Restore Completed!', theme);
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+                      );
+                      
+                      try {
+                        await backupProvider.restoreDatabase(selectedFileId);
+                        await txProvider.fetchTransactions();
+                        await walletProvider.fetchWallets();
+                        
+                        if (!context.mounted) return;
+                        Navigator.pop(context); // Close loading dialog
+                        _showNotificationDialog(context, 'Restore Completed!'.tr(context), theme);
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        Navigator.pop(context); // Close loading dialog
+                        _showNotificationDialog(context, 'Restore Failed'.tr(context), theme, isError: true);
+                      }
                     }
                   },
                 ),
@@ -293,12 +401,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.table_chart_outlined,
-                  title: 'Export to Excel',
-                  subtitle: 'Download your data as .xlsx file',
+                  title: 'Export to Excel'.tr(context),
+                  subtitle: 'Download your data as .xlsx file'.tr(context),
                   onTap: () async {
-                    await txProvider.exportToExcel();
+                    await txProvider.exportToExcel(wallets: walletProvider.wallets);
                     if (!context.mounted) return;
-                    _showNotificationDialog(context, 'Excel Exported!', theme);
+                    _showNotificationDialog(context, 'Excel Exported!'.tr(context), theme);
                   },
                 ),
               ],
@@ -307,9 +415,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // --- SECURITY SECTION ---
-          const Text(
-            'SECURITY',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'SECURITY'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -319,19 +427,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.lock_outline,
-                  title: 'App PIN Lock',
-                  subtitle: settingsProvider.isPinEnabled ? 'PIN is active' : 'Protect your data with a PIN',
+                  title: 'App PIN Lock'.tr(context),
+                  subtitle: settingsProvider.isPinEnabled ? 'PIN is active'.tr(context) : 'Protect your data with a PIN'.tr(context),
                   trailingWidget: NeuSwitch(
                     value: settingsProvider.isPinEnabled,
                     activeColor: theme.primary,
                     onChanged: (val) {
                       if (val) {
-                        // User wants to enable, show dialog to set PIN
                         _showChangePinDialog(context, settingsProvider, theme, isInitialSetup: true);
                       } else {
-                        // User wants to disable
-                        settingsProvider.setPinEnabled(false);
-                        _showNotificationDialog(context, 'PIN Lock disabled', theme);
+                        // Ask for current PIN before disabling
+                        _showVerifyPinDialog(context, settingsProvider, theme, onVerified: () async {
+                          await settingsProvider.setPinEnabled(false);
+                          if (context.mounted) {
+                            _showNotificationDialog(context, 'PIN Lock disabled'.tr(context), theme);
+                          }
+                        });
                       }
                     },
                   ),
@@ -341,10 +452,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildSettingsTile(
                     theme: theme,
                     icon: Icons.password,
-                    title: 'Change PIN',
-                    subtitle: 'Update your security PIN',
+                    title: 'Change PIN'.tr(context),
+                    subtitle: 'Update your security PIN'.tr(context),
                     onTap: () {
-                      _showChangePinDialog(context, settingsProvider, theme);
+                      _showVerifyPinDialog(context, settingsProvider, theme, onVerified: () {
+                        _showChangePinDialog(context, settingsProvider, theme, isInitialSetup: false);
+                      });
                     },
                   ),
                 ],
@@ -354,9 +467,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // --- ABOUT SECTION ---
-          const Text(
-            'ABOUT',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          Text(
+            'ABOUT'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
           const SizedBox(height: 10),
           NeuCard(
@@ -366,7 +479,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingsTile(
                   theme: theme,
                   icon: Icons.info_outline,
-                  title: 'App Version',
+                  title: 'App Version'.tr(context),
                   subtitle: 'v0.1.0',
                 ),
               ],
@@ -390,14 +503,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Icon(isError ? Icons.error_outline : Icons.check_circle, color: isError ? theme.accent : theme.primary, size: 28),
             const SizedBox(width: 10),
-            Text(isError ? 'Error' : 'Success', style: const TextStyle(fontWeight: FontWeight.w900)),
+            Text(isError ? 'Error'.tr(context) : 'Success'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
           ],
         ),
         content: Text(message, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('OK', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('OK'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
         ],
       ),
@@ -458,6 +571,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _showVerifyPinDialog(BuildContext context, SettingsProvider settingsProvider, NeuThemeExtension theme, {required VoidCallback onVerified}) {
+    final controller = TextEditingController();
+    String? errorText;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: theme.border, width: 3),
+            borderRadius: BorderRadius.circular(0),
+          ),
+          title: Text('Verify PIN'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Enter current PIN'.tr(context), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              Container(
+                decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                child: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: 8),
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(
+                    hintText: '••••',
+                    counterText: '',
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                ),
+              ),
+              if (errorText != null) ...[
+                const SizedBox(height: 8),
+                Text(errorText!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            ),
+            TextButton(
+              onPressed: () {
+                if (controller.text == settingsProvider.pin) {
+                  Navigator.pop(ctx);
+                  onVerified();
+                } else {
+                  setDialogState(() {
+                    errorText = 'Incorrect PIN'.tr(context);
+                    controller.clear();
+                  });
+                }
+              },
+              child: Text('OK'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.primary)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showChangePinDialog(BuildContext context, SettingsProvider settingsProvider, NeuThemeExtension theme, {bool isInitialSetup = false}) {
     final controller = TextEditingController();
     showDialog(
@@ -468,29 +648,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
           side: BorderSide(color: theme.border, width: 3),
           borderRadius: BorderRadius.circular(0),
         ),
-        title: Text(isInitialSetup ? 'Create PIN' : 'Change PIN', style: const TextStyle(fontWeight: FontWeight.w900)),
-        content: Container(
-          decoration: NeuTheme.neuDecoration(context, color: theme.surface),
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            maxLength: 4,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: 8),
-            textAlign: TextAlign.center,
-            decoration: const InputDecoration(
-              hintText: '••••',
-              counterText: '',
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        title: Text(isInitialSetup ? 'Create PIN'.tr(context) : 'Change PIN'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(isInitialSetup ? 'Enter new PIN'.tr(context) : 'Enter new PIN'.tr(context), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            Container(
+              decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+              child: TextField(
+                controller: controller,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, letterSpacing: 8),
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(
+                  hintText: '••••',
+                  counterText: '',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Cancel'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
           TextButton(
             onPressed: () async {
@@ -499,11 +686,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await settingsProvider.savePin(controller.text);
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
-                  _showNotificationDialog(context, isInitialSetup ? 'PIN enabled!' : 'PIN updated!', theme);
+                  _showNotificationDialog(context, isInitialSetup ? 'PIN enabled!'.tr(context) : 'PIN updated!'.tr(context), theme);
                 }
               }
             },
-            child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Save'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
         ],
       ),

@@ -4,12 +4,24 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
+import '../models/wallet.dart';
 
 class ExcelExporter {
-  static Future<void> exportToExcel(List<TransactionModel> transactions) async {
+  static Future<void> exportToExcel(
+    List<TransactionModel> transactions, {
+    List<dynamic> wallets = const [],
+  }) async {
     var excel = Excel.createExcel();
     Sheet sheetObject = excel['Transactions'];
     excel.setDefaultSheet('Transactions');
+
+    // Build wallet name lookup
+    final Map<int, String> walletMap = {};
+    for (var w in wallets) {
+      if (w is WalletModel && w.id != null) {
+        walletMap[w.id!] = w.name;
+      }
+    }
 
     // Headers
     sheetObject.appendRow([
@@ -17,18 +29,21 @@ class ExcelExporter {
       'Date',
       'Type',
       'Category',
+      'Wallet',
       'Amount',
       'Notes',
     ]);
 
     // Data
-    final dateFormat = DateFormat('yyyy-MM-dd');
+    final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
     for (var tx in transactions) {
+      final walletName = tx.walletId != null ? (walletMap[tx.walletId!] ?? 'Wallet #${tx.walletId}') : '-';
       sheetObject.appendRow([
         tx.id.toString(),
         dateFormat.format(tx.date),
         tx.type,
         tx.category,
+        walletName,
         tx.amount,
         tx.notes,
       ]);

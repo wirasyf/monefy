@@ -8,14 +8,59 @@ class NotificationHelper {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
-  static Future<void> initialize() async {
+  static void _configureLocalTimeZone() {
     tzdata.initializeTimeZones();
-    // Default to a safe local timezone to avoid LocationNotFoundException
-    tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+
+    // 1. Try resolving location by device timezone name
+    try {
+      final String timeZoneName = DateTime.now().timeZoneName;
+      if (tz.timeZoneDatabase.locations.containsKey(timeZoneName)) {
+        tz.setLocalLocation(tz.getLocation(timeZoneName));
+        return;
+      }
+    } catch (_) {}
+
+    // 2. Try matching location by current UTC offset
+    try {
+      final offset = DateTime.now().timeZoneOffset;
+      for (final entry in tz.timeZoneDatabase.locations.entries) {
+        if (Duration(milliseconds: entry.value.currentTimeZone.offset) == offset) {
+          tz.setLocalLocation(entry.value);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // 3. Fallback to Asia/Jakarta or existing local
+    try {
+      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+    } catch (_) {
+      tz.setLocalLocation(tz.local);
+    }
+  }
+
+  static Future<void> initialize() async {
+    _configureLocalTimeZone();
 
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(initSettings);
+
+    // Explicitly create notification channel for Android 8.0+
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      await androidPlugin.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'daily_reminder',
+          'Daily Reminder',
+          description: 'Pengingat harian untuk mencatat pengeluaran',
+          importance: Importance.high,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
+    }
   }
 
   // Request all notification-related permissions (must be called after UI is rendered)
@@ -25,22 +70,30 @@ class NotificationHelper {
         AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
     debugPrint('[NotificationHelper] POST_NOTIFICATIONS granted: $notifResult');
 
-    // 2. Request SCHEDULE_EXACT_ALARM permission (Android 13+/14+)
-    //    This is REQUIRED for zonedSchedule to work with exactAllowWhileIdle
-    final exactAlarmStatus = await Permission.scheduleExactAlarm.status;
-    debugPrint('[NotificationHelper] SCHEDULE_EXACT_ALARM status: $exactAlarmStatus');
-    if (!exactAlarmStatus.isGranted) {
-      final result = await Permission.scheduleExactAlarm.request();
-      debugPrint('[NotificationHelper] SCHEDULE_EXACT_ALARM request result: $result');
-      if (!result.isGranted) {
-        debugPrint('[NotificationHelper] WARNING: Exact alarm permission denied! Reminder will NOT fire.');
-        return false;
+    // If notifications are explicitly denied, reminders cannot be displayed
+    if (notifResult == false) {
+      return false;
+    }
+
+    // 2. Check SCHEDULE_EXACT_ALARM permission (Android 13+/14+)
+    try {
+      final exactAlarmStatus = await Permission.scheduleExactAlarm.status;
+      debugPrint('[NotificationHelper] SCHEDULE_EXACT_ALARM status: $exactAlarmStatus');
+      if (!exactAlarmStatus.isGranted) {
+        final result = await Permission.scheduleExactAlarm.request();
+        debugPrint('[NotificationHelper] SCHEDULE_EXACT_ALARM request result: $result');
       }
+    } catch (e) {
+      debugPrint('[NotificationHelper] Exact alarm check notice: $e');
     }
 
     // 3. Request battery optimization ignore to ensure alarms fire when app is killed
-    if (await Permission.ignoreBatteryOptimizations.isDenied) {
-      await Permission.ignoreBatteryOptimizations.request();
+    try {
+      if (await Permission.ignoreBatteryOptimizations.isDenied) {
+        await Permission.ignoreBatteryOptimizations.request();
+      }
+    } catch (e) {
+      debugPrint('[NotificationHelper] Battery optimization notice: $e');
     }
 
     return true;
@@ -48,32 +101,32 @@ class NotificationHelper {
 
   /// Check if exact alarm permission is granted without requesting
   static Future<bool> hasExactAlarmPermission() async {
-    final status = await Permission.scheduleExactAlarm.status;
-    return status.isGranted;
+    try {
+      final status = await Permission.scheduleExactAlarm.status;
+      return status.isGranted;
+    } catch (_) {
+      return false;
+    }
   }
 
-  static Future<String> scheduleDailyReminder(TimeOfDay time) async {
+  static Future<String> scheduleDailyReminder(TimeOfDay time, String title, String body) async {
     await cancelReminder();
 
-    // Verify exact alarm permission before scheduling
     final hasPermission = await hasExactAlarmPermission();
-    bool useExact = true;
-    
-    if (!hasPermission) {
-      debugPrint('[NotificationHelper] Cannot schedule reminder: SCHEDULE_EXACT_ALARM not granted');
-      // Try requesting permission
-      final granted = await requestPermission();
-      if (!granted) {
-        debugPrint('[NotificationHelper] Permission request failed, falling back to inexact alarm');
-        useExact = false;
-      }
-    }
+    bool useExact = hasPermission;
 
     final now = tz.TZDateTime.now(tz.local);
-    var scheduledDate = tz.TZDateTime(tz.local, now.year, now.month, now.day, time.hour, time.minute);
-    
-    // Add a 1-minute buffer: if we are within 1 minute past the time, schedule for today so it fires immediately
-    if (scheduledDate.isBefore(now.subtract(const Duration(minutes: 1)))) {
+    var scheduledDate = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      time.hour,
+      time.minute,
+    );
+
+    // If the scheduled time has already passed today, schedule for tomorrow
+    if (scheduledDate.isBefore(now)) {
       scheduledDate = scheduledDate.add(const Duration(days: 1));
     }
 
@@ -90,24 +143,42 @@ class NotificationHelper {
     try {
       await _plugin.zonedSchedule(
         0,
-        'Monefy',
-        'Sudahkah Anda mencatat pengeluaran hari ini?',
+        title,
+        body,
         scheduledDate,
         notificationDetails,
-        androidScheduleMode: useExact 
-            ? AndroidScheduleMode.exactAllowWhileIdle 
+        androidScheduleMode: useExact
+            ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-      
-      final type = useExact ? 'Exact' : 'Inexact (bisa telat)';
+
+      final type = useExact ? 'Exact' : 'Inexact';
       debugPrint('[NotificationHelper] Daily reminder scheduled ($type) at ${time.hour}:${time.minute.toString().padLeft(2, '0')} for $scheduledDate');
-      return 'Berhasil dijadwalkan ($type)';
+      return 'Success ($type)';
     } catch (e) {
-      debugPrint('[NotificationHelper] Error scheduling reminder: $e');
-      return 'Gagal: $e';
+      debugPrint('[NotificationHelper] Error scheduling reminder with exact: $e, attempting inexact fallback...');
+      // Fallback to inexact if exact scheduling threw an error
+      try {
+        await _plugin.zonedSchedule(
+          0,
+          title,
+          body,
+          scheduledDate,
+          notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: DateTimeComponents.time,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        debugPrint('[NotificationHelper] Daily reminder fallback to Inexact scheduled successfully');
+        return 'Success (Inexact)';
+      } catch (e2) {
+        debugPrint('[NotificationHelper] Error scheduling fallback reminder: $e2');
+        return 'Failed: $e2';
+      }
     }
   }
 

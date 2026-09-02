@@ -25,19 +25,19 @@ class TransactionModel {
       'category': category,
       'amount': amount,
       'notes': notes,
-      'wallet_id': walletId,
+      'wallet_id': walletId ?? 1,
     };
   }
 
   factory TransactionModel.fromMap(Map<String, dynamic> map) {
     return TransactionModel(
-      id: map['id'],
-      date: DateTime.parse(map['date']),
-      type: map['type'],
-      category: map['category'],
-      amount: map['amount'],
-      notes: map['notes'],
-      walletId: map['wallet_id'],
+      id: map['id'] as int?,
+      date: DateTime.parse(map['date'] as String),
+      type: map['type'] as String,
+      category: map['category'] as String,
+      amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+      notes: (map['notes'] as String?) ?? '',
+      walletId: (map['wallet_id'] as int?) ?? 1,
     );
   }
 }

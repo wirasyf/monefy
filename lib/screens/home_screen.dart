@@ -8,6 +8,7 @@ import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 import 'add_transaction_screen.dart';
 import 'settings_screen.dart';
+import '../utils/translations.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,7 +33,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = NeuTheme.of(context);
     final txProvider = Provider.of<TransactionProvider>(context);
-    final currencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0);
+    final walletProvider = Provider.of<WalletProvider>(context);
+    
+    // Determine the currency and all-time balance
+    final selectedWallet = walletProvider.getWalletById(txProvider.selectedWalletId);
+    final mainCurrency = selectedWallet?.currency ?? (walletProvider.wallets.isNotEmpty ? walletProvider.wallets.first.currency : 'Rp');
+    final mainCurrencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: '$mainCurrency ', decimalDigits: 0);
+
+    // Calculate real all-time balance from wallets
+    final double allTimeBalance = selectedWallet != null
+        ? selectedWallet.currentBalance
+        : walletProvider.wallets.fold(0.0, (sum, w) => sum + w.currentBalance);
+
+    final double monthlyNet = txProvider.monthlyCashflow;
+    
     final dateFormat = DateFormat('dd MMM yyyy');
 
     return Scaffold(
@@ -84,15 +98,31 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text(
-                            'TOTAL BALANCE',
-                            style: TextStyle(
-                              fontSize: 14,
+                          Text(
+                            'TOTAL BALANCE'.tr(context).toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 13,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: 2,
+                              letterSpacing: 1.5,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: theme.surface,
+                              border: Border.all(color: theme.border, width: 1.5),
+                            ),
+                            child: Text(
+                              'All Time'.tr(context),
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: theme.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           GestureDetector(
                             onTap: () {
                               setState(() {
@@ -148,12 +178,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      _isBalanceHidden ? 'Rp •••••••' : currencyFormat.format(txProvider.balance),
+                      _isBalanceHidden ? '$mainCurrency •••••••' : mainCurrencyFormat.format(allTimeBalance),
                       style: const TextStyle(
                         fontSize: 36,
                         fontWeight: FontWeight.w900,
@@ -161,7 +191,30 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Text(
+                        '${'Net this month'.tr(context)}: ',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.text.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      Text(
+                        _isBalanceHidden
+                            ? '•••••'
+                            : '${monthlyNet >= 0 ? '+' : ''}${mainCurrencyFormat.format(monthlyNet)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: monthlyNet >= 0 ? Colors.green.shade800 : Colors.red.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       // Income
@@ -180,16 +233,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'INCOME',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
+                                    Text(
+                                      'INCOME'.tr(context).toUpperCase(),
+                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
                                     ),
                                     const SizedBox(height: 2),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        _isBalanceHidden ? 'Rp •••••' : currencyFormat.format(txProvider.totalIncome),
+                                        _isBalanceHidden ? '$mainCurrency •••••' : mainCurrencyFormat.format(txProvider.totalIncome),
                                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                                       ),
                                     ),
@@ -217,16 +270,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'EXPENSE',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
+                                    Text(
+                                      'EXPENSE'.tr(context).toUpperCase(),
+                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
                                     ),
                                     const SizedBox(height: 2),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        _isBalanceHidden ? 'Rp •••••' : currencyFormat.format(txProvider.totalExpense),
+                                        _isBalanceHidden ? '$mainCurrency •••••' : mainCurrencyFormat.format(txProvider.totalExpense),
                                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                                       ),
                                     ),
@@ -254,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (val) => txProvider.setSearchQuery(val),
                 style: const TextStyle(fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
-                  hintText: 'Search transactions...',
+                hintText: 'Search transactions...'.tr(context),
                   prefixIcon: Icon(Icons.search, color: theme.text),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -291,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          isAll ? 'All Wallets' : wallet!.name,
+                          isAll ? 'All Wallets'.tr(context) : wallet!.name.tr(context),
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             color: isSelected ? Colors.white : theme.text,
@@ -312,9 +365,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'RECENT TRANSACTIONS',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                Text(
+                  'RECENT TRANSACTIONS'.tr(context),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -323,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     offset: const Offset(2, 2),
                   ),
                   child: Text(
-                    '${txProvider.transactions.length} items',
+                    '${txProvider.transactions.length} ${'items'.tr(context)}',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -345,14 +398,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Icon(Icons.inbox_outlined, size: 48, color: theme.text),
                         ),
                         const SizedBox(height: 16),
-                        const Text(
-                          'No transactions yet',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                         Text(
+                          'No transactions yet'.tr(context),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Tap + to add your first record',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.grey),
+                         Text(
+                          'Tap + to add your first record'.tr(context),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.grey),
                         ),
                       ],
                     ),
@@ -363,6 +416,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final tx = txProvider.transactions[index];
                       final isIncome = tx.type == 'Income';
+                      
+                      final itemWallet = walletProvider.getWalletById(tx.walletId);
+                      final itemCurrency = itemWallet?.currency ?? 'Rp';
+                      final itemCurrencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: '$itemCurrency ', decimalDigits: 0);
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12.0),
@@ -378,7 +435,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Icon(Icons.delete_outline, color: theme.text, size: 22),
                                 SizedBox(width: 6),
-                                Text('DELETE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                                Text('DELETE'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                               ],
                             ),
                           ),
@@ -390,20 +447,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                   side: BorderSide(color: theme.border, width: 3),
                                   borderRadius: BorderRadius.circular(0),
                                 ),
-                                title: const Text('Delete this transaction?', style: TextStyle(fontWeight: FontWeight.w900)),
+                                title: Text('Delete this transaction?'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
                                 actions: [
-                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold))),
+                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold))),
                                   TextButton(
                                     onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                                    child: Text('Delete'.tr(context), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ),
                             );
                           },
-                          onDismissed: (direction) {
-                            txProvider.deleteTransaction(tx.id!);
-                            Provider.of<BackupProvider>(context, listen: false).backupDatabase();
+                          onDismissed: (direction) async {
+                            await txProvider.deleteTransaction(tx.id!);
+                            if (context.mounted) {
+                              Provider.of<WalletProvider>(context, listen: false).fetchWallets();
+                              Provider.of<BackupProvider>(context, listen: false).backupDatabase(silent: true);
+                            }
                           },
                           child: GestureDetector(
                             onTap: () {
@@ -412,7 +472,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 MaterialPageRoute(
                                   builder: (context) => AddTransactionScreen(existingTransaction: tx),
                                 ),
-                              );
+                              ).then((_) {
+                                if (context.mounted) {
+                                  walletProvider.fetchWallets();
+                                }
+                              });
                             },
                             child: NeuCard(
                               color: theme.surface,
@@ -442,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        tx.category,
+                                        tx.category.tr(context),
                                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                                       ),
                                       const SizedBox(height: 2),
@@ -467,7 +531,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     offset: const Offset(2, 2),
                                   ),
                                   child: Text(
-                                    '${isIncome ? '+' : '-'}${currencyFormat.format(tx.amount)}',
+                                    '${isIncome ? '+' : '-'}${itemCurrencyFormat.format(tx.amount)}',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 13,
@@ -495,7 +559,11 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const AddTransactionScreen()),
-            );
+            ).then((_) {
+              if (context.mounted) {
+                walletProvider.fetchWallets();
+              }
+            });
           },
           backgroundColor: theme.secondary,
           elevation: 0,

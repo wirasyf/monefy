@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
+import '../utils/translations.dart';
 
 class CategoryManagementScreen extends StatefulWidget {
   const CategoryManagementScreen({super.key});
@@ -21,7 +22,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Manage Categories'),
+        title: Text('Manage Categories'.tr(context)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: Container(color: theme.border, height: 3),
@@ -46,7 +47,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                       ),
                       child: Center(
                         child: Text(
-                          'Income',
+                          'Income'.tr(context),
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             color: _selectedType == 'Income' ? Colors.white : theme.text,
@@ -69,7 +70,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                       ),
                       child: Center(
                         child: Text(
-                          'Expense',
+                          'Expense'.tr(context),
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             color: _selectedType == 'Expense' ? Colors.white : theme.text,
@@ -91,7 +92,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
-                  return const Center(child: Text('No categories found.', style: TextStyle(fontWeight: FontWeight.bold)));
+                  return Center(child: Text('No categories found.'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold)));
                 }
                 final cats = snapshot.data!;
                 return ListView.builder(
@@ -107,7 +108,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(cat, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                            Text(cat.tr(context), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                             IconButton(
                               icon: const Icon(Icons.delete_outline, color: Colors.red),
                               onPressed: () => _deleteCategory(context, cat, _selectedType),
@@ -144,16 +145,16 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
           side: BorderSide(color: theme.border, width: 3),
           borderRadius: BorderRadius.circular(0),
         ),
-        title: const Text('Delete Category?', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Text('Are you sure you want to delete "$name"?'),
+        title: Text('Delete Category?'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
+        content: Text('Are you sure you want to delete "%s"?'.tr(context).replaceAll('%s', name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text('Cancel'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+            child: Text('Delete'.tr(context), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
           ),
         ],
       ),
@@ -177,24 +178,24 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
           side: BorderSide(color: theme.border, width: 3),
           borderRadius: BorderRadius.circular(0),
         ),
-        title: const Text('New Category', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: Text('Add Category'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
         content: Container(
           decoration: NeuTheme.neuDecoration(context, color: theme.surface),
           child: TextField(
             controller: controller,
             autofocus: true,
             style: TextStyle(fontWeight: FontWeight.w600, color: theme.text),
-            decoration: const InputDecoration(
-              hintText: 'Category Name',
+            decoration: InputDecoration(
+              hintText: 'Category Name'.tr(context),
               border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Cancel'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
           TextButton(
             onPressed: () {
@@ -202,7 +203,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                 Navigator.pop(ctx, controller.text.trim());
               }
             },
-            child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Add'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
         ],
       ),

@@ -33,7 +33,10 @@ void main() async {
     
     // Schedule reminder if enabled
     if (settingsProvider.isReminderEnabled) {
-      final status = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime);
+      final lang = settingsProvider.language;
+      final title = 'Monefy';
+      final body = lang == 'en' ? 'Have you recorded your expenses today?' : 'Sudahkah Anda mencatat pengeluaran hari ini?';
+      final status = await NotificationHelper.scheduleDailyReminder(settingsProvider.reminderTime, title, body);
       debugPrint('[Main] Auto-schedule status: $status');
     }
   } catch (e) {
@@ -123,13 +126,32 @@ class AppLockWrapper extends StatefulWidget {
   State<AppLockWrapper> createState() => _AppLockWrapperState();
 }
 
-class _AppLockWrapperState extends State<AppLockWrapper> {
+class _AppLockWrapperState extends State<AppLockWrapper> with WidgetsBindingObserver {
   bool _isLocked = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkLockOnStart();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      final settings = Provider.of<SettingsProvider>(context, listen: false);
+      if (settings.isPinEnabled && settings.pin != null) {
+        setState(() {
+          _isLocked = true;
+        });
+      }
+    }
   }
 
   void _checkLockOnStart() {

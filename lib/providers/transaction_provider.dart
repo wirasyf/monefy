@@ -28,18 +28,25 @@ class TransactionProvider with ChangeNotifier {
 
 
   double get totalIncome {
-    return transactions
-        .where((t) => t.type == 'Income')
-        .fold(0.0, (sum, item) => sum + item.amount);
+    return transactions.where((t) {
+      if (t.type != 'Income') return false;
+      // In all-wallets view, exclude internal transfers so income is not inflated
+      if (_selectedWalletId == null && t.category == 'Transfer') return false;
+      return true;
+    }).fold(0.0, (sum, item) => sum + item.amount);
   }
 
   double get totalExpense {
-    return transactions
-        .where((t) => t.type == 'Expense')
-        .fold(0.0, (sum, item) => sum + item.amount);
+    return transactions.where((t) {
+      if (t.type != 'Expense') return false;
+      // In all-wallets view, exclude internal transfers so expense is not inflated
+      if (_selectedWalletId == null && t.category == 'Transfer') return false;
+      return true;
+    }).fold(0.0, (sum, item) => sum + item.amount);
   }
 
   double get balance => totalIncome - totalExpense;
+  double get monthlyCashflow => totalIncome - totalExpense;
 
   void previousMonth() {
     _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
@@ -105,6 +112,27 @@ class TransactionProvider with ChangeNotifier {
   }
 
   Future<void> deleteTransaction(int id) async {
+    final txIndex = _allTransactions.indexWhere((t) => t.id == id);
+    if (txIndex != -1) {
+      final tx = _allTransactions[txIndex];
+      // If deleting a transfer transaction, also delete its counterpart
+      if (tx.category == 'Transfer') {
+        final pairIndex = _allTransactions.indexWhere((t) =>
+            t.id != tx.id &&
+            t.category == 'Transfer' &&
+            t.amount == tx.amount &&
+            t.type != tx.type &&
+            t.date.difference(tx.date).inMinutes.abs() <= 1);
+        if (pairIndex != -1) {
+          final pair = _allTransactions[pairIndex];
+          if (pair.id != null) {
+            await DatabaseHelper.instance.delete(pair.id!);
+            _allTransactions.removeWhere((t) => t.id == pair.id);
+          }
+        }
+      }
+    }
+
     await DatabaseHelper.instance.delete(id);
     _allTransactions.removeWhere((t) => t.id == id);
     notifyListeners();
@@ -120,9 +148,9 @@ class TransactionProvider with ChangeNotifier {
     }
   }
 
-  Future<void> exportToExcel() async {
+  Future<void> exportToExcel({List<dynamic> wallets = const []}) async {
     if (_allTransactions.isNotEmpty) {
-      await ExcelExporter.exportToExcel(_allTransactions);
+      await ExcelExporter.exportToExcel(_allTransactions, wallets: wallets);
     }
   }
 

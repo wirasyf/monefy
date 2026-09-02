@@ -9,12 +9,16 @@ class SettingsProvider with ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   bool _isReminderEnabled = false;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
+  String _language = 'id'; // Default to Indonesian
+
 
   bool get isPinEnabled => _isPinEnabled;
   String? get pin => _pin;
   ThemeMode get themeMode => _themeMode;
   bool get isReminderEnabled => _isReminderEnabled;
   TimeOfDay get reminderTime => _reminderTime;
+  String get language => _language;
+
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -28,6 +32,9 @@ class SettingsProvider with ChangeNotifier {
     final reminderHour = prefs.getInt('reminderHour') ?? 20;
     final reminderMinute = prefs.getInt('reminderMinute') ?? 0;
     _reminderTime = TimeOfDay(hour: reminderHour, minute: reminderMinute);
+    
+    _language = prefs.getString('language') ?? 'id';
+
     
     notifyListeners();
   }
@@ -69,6 +76,13 @@ class SettingsProvider with ChangeNotifier {
     _reminderTime = time;
     await prefs.setInt('reminderHour', time.hour);
     await prefs.setInt('reminderMinute', time.minute);
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(String lang) async {
+    final prefs = await SharedPreferences.getInstance();
+    _language = lang;
+    await prefs.setString('language', lang);
     notifyListeners();
   }
 }

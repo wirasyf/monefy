@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/neubrutalism_theme.dart';
+import '../utils/translations.dart';
 
 class PinScreen extends StatefulWidget {
   final VoidCallback onUnlock;
@@ -61,9 +62,9 @@ class _PinScreenState extends State<PinScreen> {
           children: [
             Icon(Icons.lock_outline, size: 64, color: theme.text),
             const SizedBox(height: 24),
-            const Text(
-              'ENTER PIN',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 4),
+            Text(
+              'ENTER PIN'.tr(context),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 4),
             ),
             const SizedBox(height: 32),
             
@@ -86,9 +87,9 @@ class _PinScreenState extends State<PinScreen> {
             
             if (_hasError) ...[
               const SizedBox(height: 16),
-              const Text(
-                'INCORRECT PIN',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 2),
+              Text(
+                'INCORRECT PIN'.tr(context),
+                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 2),
               ),
             ] else ...[
               const SizedBox(height: 34),

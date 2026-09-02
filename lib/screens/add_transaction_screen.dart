@@ -9,6 +9,7 @@ import '../providers/wallet_provider.dart';
 import '../providers/backup_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
+import '../utils/translations.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? existingTransaction;
@@ -99,16 +100,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.dispose();
   }
 
-  void _submitData() {
+  Future<void> _submitData() async {
     if (_formKey.currentState!.validate()) {
       if (_type != 'Transfer' && _category == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select a category')),
+          SnackBar(content: Text('Please select a category'.tr(context))),
         );
         return;
       }
       
       final rawAmount = _amountController.text.replaceAll('.', '');
+      if (rawAmount.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please enter an amount'.tr(context))),
+        );
+        return;
+      }
       final amount = double.parse(rawAmount);
       final notes = _notesController.text;
 
@@ -117,11 +124,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (_type == 'Transfer') {
         if (_walletId == _toWalletId) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Source and destination wallets must be different')),
+            SnackBar(content: Text('Source and destination wallets must be different'.tr(context))),
           );
           return;
         }
-        provider.processTransfer(
+        await provider.processTransfer(
           fromWalletId: _walletId!,
           toWalletId: _toWalletId!,
           amount: amount,
@@ -140,14 +147,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         );
 
         if (widget.existingTransaction != null) {
-          provider.updateTransaction(tx);
+          await provider.updateTransaction(tx);
         } else {
-          provider.addTransaction(tx);
+          await provider.addTransaction(tx);
         }
       }
       
-      Provider.of<BackupProvider>(context, listen: false).backupDatabase();
-      Navigator.pop(context);
+      if (mounted) {
+        Provider.of<WalletProvider>(context, listen: false).fetchWallets();
+        Provider.of<BackupProvider>(context, listen: false).backupDatabase(silent: true);
+        Navigator.pop(context);
+      }
     }
   }
 
@@ -188,24 +198,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           side: BorderSide(color: theme.border, width: 3),
           borderRadius: BorderRadius.circular(0),
         ),
-        title: const Text('Add Category', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: Text('Add Category'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900)),
         content: Container(
           decoration: NeuTheme.neuDecoration(context, color: theme.surface),
           child: TextField(
             controller: controller,
             autofocus: true,
             style: const TextStyle(fontWeight: FontWeight.w600),
-            decoration: const InputDecoration(
-              hintText: 'Category name',
+            decoration: InputDecoration(
+              hintText: 'Category name'.tr(context),
               border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Cancel'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
           TextButton(
             onPressed: () {
@@ -213,7 +223,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 Navigator.pop(ctx, controller.text.trim());
               }
             },
-            child: Text('Add', style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+            child: Text('Add'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
           ),
         ],
       ),
@@ -236,7 +246,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final theme = NeuTheme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existingTransaction != null ? 'Edit Transaction' : 'Add Transaction'),
+        title: Text(widget.existingTransaction != null ? 'Edit Transaction'.tr(context) : 'Add Transaction'.tr(context)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: Container(color: theme.border, height: 3),
@@ -249,10 +259,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Type Toggle
-              const Text(
-                'TYPE',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Text(
+                'TYPE'.tr(context),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
               Row(
@@ -272,7 +281,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           children: [
                             Icon(Icons.arrow_downward_rounded, size: 16, color: theme.text),
                             const SizedBox(width: 4),
-                            const Text('Income', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Text('Income'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -294,7 +303,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           children: [
                             Icon(Icons.arrow_upward_rounded, size: 16, color: theme.text),
                             const SizedBox(width: 4),
-                            const Text('Expense', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Text('Expense'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -316,7 +325,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           children: [
                             Icon(Icons.swap_horiz_rounded, size: 16, color: theme.text),
                             const SizedBox(width: 4),
-                            const Text('Transfer', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Text('Transfer'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -326,10 +335,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Date Picker
-              const Text(
-                'DATE',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Text(
+                'DATE'.tr(context),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
               GestureDetector(
@@ -355,9 +363,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Wallet Dropdown
               Text(
-                _type == 'Transfer' ? 'FROM WALLET' : 'WALLET',
+                (_type == 'Transfer' ? 'FROM WALLET' : 'WALLET').tr(context),
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
@@ -375,7 +382,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
                     ),
-                    hint: const Text('Select wallet'),
+                    hint: Text('Select wallet'.tr(context)),
                     onChanged: (int? newValue) {
                       setState(() {
                         _walletId = newValue;
@@ -384,7 +391,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     items: _wallets.map<DropdownMenuItem<int>>((WalletModel w) {
                       return DropdownMenuItem<int>(
                         value: w.id,
-                        child: Text(w.name),
+                        child: Text(w.name.tr(context)),
                       );
                     }).toList(),
                   ),
@@ -393,9 +400,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 24),
 
               if (_type == 'Transfer') ...[
-                const Text(
-                  'TO WALLET',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+                Text(
+                  'TO WALLET'.tr(context),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -412,7 +419,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                       ),
-                      hint: const Text('Select destination'),
+                      hint: Text('Select destination'.tr(context)),
                       onChanged: (int? newValue) {
                         setState(() {
                           _toWalletId = newValue;
@@ -421,7 +428,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       items: _wallets.map<DropdownMenuItem<int>>((WalletModel w) {
                         return DropdownMenuItem<int>(
                           value: w.id,
-                          child: Text(w.name),
+                          child: Text(w.name.tr(context)),
                         );
                       }).toList(),
                     ),
@@ -430,11 +437,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 const SizedBox(height: 24),
               ],
 
-              // Category Dropdown
               if (_type != 'Transfer') ...[
-                const Text(
-                  'CATEGORY',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+                Text(
+                  'CATEGORY'.tr(context),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -455,7 +461,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
                             ),
-                            hint: const Text('Select category'),
+                            hint: Text('Select category'.tr(context)),
                             onChanged: (String? newValue) {
                               setState(() {
                                 _category = newValue;
@@ -464,7 +470,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             items: _categories.map<DropdownMenuItem<String>>((String value) {
                               return DropdownMenuItem<String>(
                                 value: value,
-                                child: Text(value),
+                                child: Text(value.tr(context)),
                               );
                             }).toList(),
                           ),
@@ -472,7 +478,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    // Add Category Button
                     GestureDetector(
                       onTap: _showAddCategoryDialog,
                       child: Container(
@@ -487,41 +492,47 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 const SizedBox(height: 24),
               ],
 
-              // Amount
-              const Text(
-                'AMOUNT',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Text(
+                'AMOUNT'.tr(context),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
-              Container(
-                decoration: NeuTheme.neuDecoration(context, color: theme.surface),
-                child: TextFormField(
-                  controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [_RupiahInputFormatter()],
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
-                  decoration: InputDecoration(
-                    prefixText: 'Rp  ',
-                    prefixStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
-                    hintText: '0',
-                    hintStyle: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w900, fontSize: 24),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.isEmpty) return 'Enter amount';
-                    final raw = val.replaceAll('.', '');
-                    if (double.tryParse(raw) == null) return 'Enter a valid number';
-                    return null;
-                  },
-                ),
+              Builder(
+                builder: (context) {
+                  final walletProvider = Provider.of<WalletProvider>(context, listen: false);
+                  final selectedWallet = walletProvider.getWalletById(_walletId);
+                  final currencySymbol = selectedWallet?.currency ?? 'Rp';
+                  return Container(
+                    decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                    child: TextFormField(
+                      controller: _amountController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [_RupiahInputFormatter()],
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
+                      decoration: InputDecoration(
+                        prefixText: '$currencySymbol  ',
+                        prefixStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
+                        hintText: '0',
+                        hintStyle: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w900, fontSize: 24),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.isEmpty) return 'Enter amount'.tr(context);
+                        final raw = val.replaceAll('.', '');
+                        if (double.tryParse(raw) == null) return 'Enter a valid number'.tr(context);
+                        return null;
+                      },
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 24),
 
               // Notes
-              const Text(
-                'NOTES (optional)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Text(
+                'NOTES (optional)'.tr(context),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
               ),
               const SizedBox(height: 8),
               Container(
@@ -530,11 +541,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   controller: _notesController,
                   maxLines: 3,
                   style: TextStyle(fontWeight: FontWeight.w600, color: theme.text),
-                  decoration: const InputDecoration(
-                    hintText: 'Add a note...',
-                    hintStyle: TextStyle(color: Colors.grey),
+                  decoration: InputDecoration(
+                    hintText: 'Add a note...'.tr(context),
+                    hintStyle: const TextStyle(color: Colors.grey),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 ),
               ),
@@ -554,7 +565,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         Icon(Icons.save, color: theme.text, size: 22),
                         const SizedBox(width: 10),
                         Text(
-                          widget.existingTransaction != null ? 'UPDATE TRANSACTION' : 'SAVE TRANSACTION',
+                          widget.existingTransaction != null ? 'UPDATE TRANSACTION'.tr(context) : 'SAVE TRANSACTION'.tr(context),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1),
                         ),
                       ],

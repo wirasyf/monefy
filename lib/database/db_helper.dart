@@ -12,31 +12,36 @@ class DatabaseHelper {
   DatabaseHelper._init();
 
   Future<Database> get database async {
-    if (_database != null) return _database!;
+    if (_database != null && _database!.isOpen) return _database!;
     _database = await _initDB('transactions.db');
     return _database!;
   }
 
   Future<Database> _initDB(String filePath) async {
+    Database db;
     if (kIsWeb) {
       databaseFactory = databaseFactoryFfiWeb;
-      return await openDatabase(
+      db = await openDatabase(
         filePath,
-        version: 2,
+        version: 3,
+        onCreate: _createDB,
+        onUpgrade: _onUpgrade,
+      );
+    } else {
+      final dbPath = await getDatabasesPath();
+      final path = join(dbPath, filePath);
+
+      db = await openDatabase(
+        path,
+        version: 3,
         onCreate: _createDB,
         onUpgrade: _onUpgrade,
       );
     }
 
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, filePath);
-
-    return await openDatabase(
-      path,
-      version: 2,
-      onCreate: _createDB,
-      onUpgrade: _onUpgrade,
-    );
+    // Auto-repair any schema inconsistencies or missing default data
+    await _ensureSchema(db);
+    return db;
   }
 
   Future _createDB(Database db, int version) async {
@@ -63,10 +68,29 @@ CREATE TABLE wallets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   type TEXT NOT NULL,
-  balance REAL DEFAULT 0.0
+  balance REAL DEFAULT 0.0,
+  currency TEXT DEFAULT 'Rp'
 )
 ''');
-    // Insert default categories
+    await _seedDefaultCategories(db);
+    await _seedDefaultWallets(db);
+  }
+
+  static Future<bool> _tableExists(Database db, String tableName) async {
+    final res = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+      [tableName],
+    );
+    return res.isNotEmpty;
+  }
+
+  static Future<bool> _columnExists(Database db, String tableName, String columnName) async {
+    if (!await _tableExists(db, tableName)) return false;
+    final res = await db.rawQuery('PRAGMA table_info($tableName)');
+    return res.any((col) => col['name'] == columnName);
+  }
+
+  static Future<void> _seedDefaultCategories(Database db) async {
     final defaults = [
       {'name': 'Food', 'type': 'Expense'},
       {'name': 'Transport', 'type': 'Expense'},
@@ -81,38 +105,84 @@ CREATE TABLE wallets (
     for (var cat in defaults) {
       await db.insert('categories', cat);
     }
+  }
 
-    // Insert default wallets
+  static Future<void> _seedDefaultWallets(Database db) async {
     final defaultWallets = [
-      {'name': 'Tunai', 'type': 'Cash', 'balance': 0.0},
-      {'name': 'Rekening Bank', 'type': 'Bank', 'balance': 0.0},
-      {'name': 'E-Wallet', 'type': 'Digital', 'balance': 0.0},
+      {'name': 'Tunai', 'type': 'Cash', 'balance': 0.0, 'currency': 'Rp'},
+      {'name': 'Rekening Bank', 'type': 'Bank', 'balance': 0.0, 'currency': 'Rp'},
+      {'name': 'E-Wallet', 'type': 'Digital', 'balance': 0.0, 'currency': 'Rp'},
     ];
     for (var wallet in defaultWallets) {
       await db.insert('wallets', wallet);
     }
   }
 
-  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
+  static Future<void> _ensureSchema(Database db) async {
+    // 1. Transactions table
+    if (!await _tableExists(db, 'transactions')) {
+      await db.execute('''
+CREATE TABLE transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  amount REAL NOT NULL,
+  notes TEXT NOT NULL,
+  wallet_id INTEGER DEFAULT 1
+)
+''');
+    } else {
+      if (!await _columnExists(db, 'transactions', 'wallet_id')) {
+        await db.execute('ALTER TABLE transactions ADD COLUMN wallet_id INTEGER DEFAULT 1');
+      }
+    }
+
+    // 2. Categories table
+    if (!await _tableExists(db, 'categories')) {
+      await db.execute('''
+CREATE TABLE categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL
+)
+''');
+      await _seedDefaultCategories(db);
+    } else {
+      final count = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM categories')) ?? 0;
+      if (count == 0) {
+        await _seedDefaultCategories(db);
+      }
+    }
+
+    // 3. Wallets table
+    if (!await _tableExists(db, 'wallets')) {
       await db.execute('''
 CREATE TABLE wallets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   type TEXT NOT NULL,
-  balance REAL DEFAULT 0.0
+  balance REAL DEFAULT 0.0,
+  currency TEXT DEFAULT 'Rp'
 )
 ''');
-      final defaultWallets = [
-        {'name': 'Tunai', 'type': 'Cash', 'balance': 0.0},
-        {'name': 'Rekening Bank', 'type': 'Bank', 'balance': 0.0},
-        {'name': 'E-Wallet', 'type': 'Digital', 'balance': 0.0},
-      ];
-      for (var wallet in defaultWallets) {
-        await db.insert('wallets', wallet);
+      await _seedDefaultWallets(db);
+    } else {
+      if (!await _columnExists(db, 'wallets', 'currency')) {
+        await db.execute("ALTER TABLE wallets ADD COLUMN currency TEXT DEFAULT 'Rp'");
       }
-      await db.execute('ALTER TABLE transactions ADD COLUMN wallet_id INTEGER DEFAULT 1');
+      final count = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM wallets')) ?? 0;
+      if (count == 0) {
+        await _seedDefaultWallets(db);
+      }
     }
+
+    // 4. Ensure no NULL wallet_id exists
+    await db.rawUpdate('UPDATE transactions SET wallet_id = 1 WHERE wallet_id IS NULL');
+  }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    await _ensureSchema(db);
   }
 
   Future<TransactionModel> create(TransactionModel transaction) async {
@@ -208,6 +278,7 @@ CREATE TABLE wallets (
       name: wallet.name,
       type: wallet.type,
       balance: wallet.balance,
+      currency: wallet.currency,
     );
   }
 
@@ -222,9 +293,20 @@ CREATE TABLE wallets (
   }
 
   Future<int> deleteWallet(int id) async {
+    // Default wallet (ID 1) cannot be deleted
+    if (id == 1) return 0;
+
     final db = await instance.database;
-    // Set wallet_id to 1 (Tunai) for transactions that used this deleted wallet
-    await db.update('transactions', {'wallet_id': 1}, where: 'wallet_id = ?', whereArgs: [id]);
+    // Find first available alternate wallet to reassign transactions
+    final fallbackWallets = await db.query(
+      'wallets',
+      where: 'id != ?',
+      whereArgs: [id],
+      orderBy: 'id ASC',
+      limit: 1,
+    );
+    final fallbackId = fallbackWallets.isNotEmpty ? (fallbackWallets.first['id'] as int) : 1;
+    await db.update('transactions', {'wallet_id': fallbackId}, where: 'wallet_id = ?', whereArgs: [id]);
     return await db.delete(
       'wallets',
       where: 'id = ?',
@@ -232,8 +314,34 @@ CREATE TABLE wallets (
     );
   }
 
-  Future<void> close() async {
+  /// Checkpoint WAL to guarantee all data is committed to transactions.db
+  Future<void> checkpointWal() async {
+    try {
+      final db = await instance.database;
+      await db.rawQuery('PRAGMA wal_checkpoint(FULL)');
+    } catch (_) {}
+  }
+
+  /// Run integrity check and schema verification (useful after restore)
+  Future<void> ensureDatabaseIntegrity() async {
     final db = await instance.database;
-    db.close();
+    await _ensureSchema(db);
+  }
+
+  /// Close the current database connection and clear the cached instance.
+  /// This forces the next access to re-open the database, which is required
+  /// after a file-level restore (the old connection reads stale data).
+  Future<void> resetDatabase() async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
+  }
+
+  Future<void> close() async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
   }
 }
