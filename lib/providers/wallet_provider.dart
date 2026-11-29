@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/wallet.dart';
 import '../database/db_helper.dart';
+import '../utils/home_widget_helper.dart';
 
 class WalletProvider with ChangeNotifier {
   List<WalletModel> _wallets = [];
@@ -15,6 +16,7 @@ class WalletProvider with ChangeNotifier {
 
     try {
       _wallets = await DatabaseHelper.instance.getWallets();
+      HomeWidgetHelper.syncWidget();
     } catch (e) {
       _wallets = [];
     } finally {

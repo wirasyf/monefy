@@ -4,10 +4,12 @@ import 'package:intl/intl.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../providers/backup_provider.dart';
+import '../providers/recurring_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
 import 'add_transaction_screen.dart';
-import 'settings_screen.dart';
+import 'debt_screen.dart';
+import 'recurring_screen.dart';
 import '../utils/translations.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<TransactionProvider>(context, listen: false).fetchTransactions();
       Provider.of<WalletProvider>(context, listen: false).fetchWallets();
+      Provider.of<RecurringProvider>(context, listen: false).fetchRecurring();
     });
   }
 
@@ -51,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Row(
           children: [
             SizedBox(width: 8),
@@ -64,134 +68,139 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 3,
           ),
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-            decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(2, 2)),
-            child: IconButton(
-              icon: Icon(Icons.settings, size: 22, color: theme.text),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SettingsScreen()),
-                );
-              },
-              tooltip: 'Settings',
-            ),
-          ),
-        ],
       ),
       body: Column(
         children: [
           // Balance Card
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: NeuCard(
               color: theme.secondary,
               shadowOffset: NeuTheme.shadowOffsetLarge,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            'TOTAL BALANCE'.tr(context).toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.5,
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'CURRENT BALANCE'.tr(context).toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: theme.surface,
-                              border: Border.all(color: theme.border, width: 1.5),
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: theme.surface,
+                                border: Border.all(color: theme.border, width: 1.2),
+                              ),
+                              child: Text(
+                                'All Wallets'.tr(context),
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.text,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              'All Time'.tr(context),
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                            const SizedBox(width: 4),
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _isBalanceHidden = !_isBalanceHidden;
+                                });
+                              },
+                              child: Icon(
+                                _isBalanceHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                size: 17,
                                 color: theme.text,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _isBalanceHidden = !_isBalanceHidden;
-                              });
-                            },
-                            child: Icon(
-                              _isBalanceHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              size: 18,
-                              color: theme.text,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      Row(
+                      const SizedBox(width: 8),
+                      // Monthly Cashflow label + Month Navigator
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          GestureDetector(
-                            onTap: () => txProvider.previousMonth(),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: NeuTheme.neuDecoration(context, 
-                                color: theme.surface,
-                                offset: const Offset(2, 2),
+                          Text(
+                            'MONTHLY CASHFLOW'.tr(context).toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                              color: theme.text.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                      Container(
+                        decoration: NeuTheme.neuDecoration(
+                          context, 
+                          color: theme.surface,
+                          offset: const Offset(2, 2),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GestureDetector(
+                              onTap: () => txProvider.previousMonth(),
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                color: Colors.transparent,
+                                child: Icon(Icons.chevron_left, size: 18, color: theme.text),
                               ),
-                              child: Icon(Icons.chevron_left, size: 20, color: theme.text),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: NeuTheme.neuDecoration(context, 
-                              color: theme.surface,
-                              offset: const Offset(2, 2),
-                            ),
-                            child: Text(
-                              DateFormat('MMM yyyy').format(txProvider.selectedMonth),
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () => txProvider.nextMonth(),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: NeuTheme.neuDecoration(context, 
-                                color: theme.surface,
-                                offset: const Offset(2, 2),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text(
+                                DateFormat('MMM yyyy').format(txProvider.selectedMonth),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                               ),
-                              child: Icon(Icons.chevron_right, size: 20, color: theme.text),
                             ),
-                          ),
+                            GestureDetector(
+                              onTap: () => txProvider.nextMonth(),
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                color: Colors.transparent,
+                                child: Icon(Icons.chevron_right, size: 18, color: theme.text),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
                       _isBalanceHidden ? '$mainCurrency •••••••' : mainCurrencyFormat.format(allTimeBalance),
                       style: const TextStyle(
-                        fontSize: 36,
+                        fontSize: 32,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -1,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Text(
@@ -202,40 +211,47 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: theme.text.withValues(alpha: 0.7),
                         ),
                       ),
-                      Text(
-                        _isBalanceHidden
-                            ? '•••••'
-                            : '${monthlyNet >= 0 ? '+' : ''}${mainCurrencyFormat.format(monthlyNet)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: monthlyNet >= 0 ? Colors.green.shade800 : Colors.red.shade800,
+                      Flexible(
+                        child: Text(
+                          _isBalanceHidden
+                              ? '•••••'
+                              : '${monthlyNet >= 0 ? '+' : ''}${mainCurrencyFormat.format(monthlyNet)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: monthlyNet >= 0 ? Colors.green.shade800 : Colors.red.shade800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       // Income
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                           decoration: NeuTheme.neuDecoration(context, 
                             color: theme.primary,
                             offset: const Offset(2, 2),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.arrow_downward_rounded, color: theme.text, size: 20),
-                              const SizedBox(width: 8),
+                              Icon(Icons.arrow_downward_rounded, color: theme.text, size: 18),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
                                       'INCOME'.tr(context).toUpperCase(),
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
+                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 2),
                                     FittedBox(
@@ -243,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       alignment: Alignment.centerLeft,
                                       child: Text(
                                         _isBalanceHidden ? '$mainCurrency •••••' : mainCurrencyFormat.format(txProvider.totalIncome),
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                                       ),
                                     ),
                                   ],
@@ -253,26 +269,29 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       // Expense
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                           decoration: NeuTheme.neuDecoration(context, 
                             color: theme.accent,
                             offset: const Offset(2, 2),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.arrow_upward_rounded, color: theme.text, size: 20),
-                              const SizedBox(width: 8),
+                              Icon(Icons.arrow_upward_rounded, color: theme.text, size: 18),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
                                       'EXPENSE'.tr(context).toUpperCase(),
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1),
+                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 2),
                                     FittedBox(
@@ -280,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       alignment: Alignment.centerLeft,
                                       child: Text(
                                         _isBalanceHidden ? '$mainCurrency •••••' : mainCurrencyFormat.format(txProvider.totalExpense),
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                                       ),
                                     ),
                                   ],
@@ -296,7 +315,62 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // Due Bills & Subscriptions Alert Banner
+          Consumer<RecurringProvider>(
+            builder: (context, recurringProvider, _) {
+              final dueList = recurringProvider.dueRecurringList;
+              if (dueList.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 12.0),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: NeuTheme.neuDecoration(context, color: theme.accent, offset: const Offset(2, 2)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, size: 26, color: theme.text),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${dueList.length} ${'bills due today!'.tr(context)}',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                            ),
+                            Text(
+                              dueList.map((e) => e.title).join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11, color: theme.text.withValues(alpha: 0.8)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const RecurringScreen()),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(1, 1)),
+                          child: Text(
+                            'Review'.tr(context),
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
 
           // Search Bar
           Padding(
@@ -322,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, walletProvider, child) {
               if (walletProvider.wallets.isEmpty) return const SizedBox.shrink();
               return SizedBox(
-                height: 40,
+                height: 42,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -357,7 +431,72 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 14),
+
+          // Quick Shortcuts (Debts & Subscriptions)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const DebtScreen()),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(2, 2)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.handshake_outlined, size: 16, color: theme.text),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Debts & Loans'.tr(context), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const RecurringScreen()),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(2, 2)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.repeat, size: 16, color: theme.text),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Subscriptions'.tr(context), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
 
           // Section Header
           Padding(
@@ -365,25 +504,30 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'RECENT TRANSACTIONS'.tr(context),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                Expanded(
+                  child: Text(
+                    'RECENT TRANSACTIONS'.tr(context),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                   decoration: NeuTheme.neuDecoration(context, 
                     color: theme.purple,
                     offset: const Offset(2, 2),
                   ),
                   child: Text(
                     '${txProvider.transactions.length} ${'items'.tr(context)}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // Transaction List
           Expanded(
@@ -411,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 84.0),
                     itemCount: txProvider.transactions.length,
                     itemBuilder: (context, index) {
                       final tx = txProvider.transactions[index];
@@ -434,7 +578,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Icon(Icons.delete_outline, color: theme.text, size: 22),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text('DELETE'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                               ],
                             ),
@@ -480,13 +624,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             },
                             child: NeuCard(
                               color: theme.surface,
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             child: Row(
                               children: [
                                 // Type Icon
                                 Container(
-                                  width: 48,
-                                  height: 48,
+                                  width: 44,
+                                  height: 44,
                                   decoration: NeuTheme.neuDecoration(context, 
                                     color: isIncome ? theme.primary : theme.accent,
                                     offset: const Offset(2, 2),
@@ -494,12 +638,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: Center(
                                     child: Icon(
                                       isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                                      size: 24,
+                                      size: 22,
                                       color: theme.text,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: 12),
                                 // Details
                                 Expanded(
                                   child: Column(
@@ -507,13 +651,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       Text(
                                         tx.category.tr(context),
-                                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '${dateFormat.format(tx.date)}${tx.notes.isNotEmpty ? ' • ${tx.notes}' : ''}',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.w500,
                                           color: theme.text.withValues(alpha: 0.6),
                                         ),
@@ -523,18 +669,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 // Amount
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                   decoration: NeuTheme.neuDecoration(context, 
                                     color: isIncome ? theme.primary : theme.accent,
                                     offset: const Offset(2, 2),
                                   ),
-                                  child: Text(
-                                    '${isIncome ? '+' : '-'}${itemCurrencyFormat.format(tx.amount)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 13,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${isIncome ? '+' : '-'}${itemCurrencyFormat.format(tx.amount)}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
                                 ),

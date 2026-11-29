@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/transaction.dart';
 import '../database/db_helper.dart';
 import '../utils/excel_exporter.dart';
+import '../utils/home_widget_helper.dart';
 
 class TransactionProvider with ChangeNotifier {
   List<TransactionModel> _allTransactions = [];
@@ -25,10 +26,18 @@ class TransactionProvider with ChangeNotifier {
     }).toList();
   }
 
-
+  /// Monthly transactions filtered by month + wallet only — NOT by search query.
+  /// Used for summary totals so search doesn't mutate income/expense cards.
+  List<TransactionModel> get monthlyTransactions {
+    return _allTransactions.where((t) {
+      final matchesMonth = t.date.year == _selectedMonth.year && t.date.month == _selectedMonth.month;
+      final matchesWallet = _selectedWalletId == null || t.walletId == _selectedWalletId;
+      return matchesMonth && matchesWallet;
+    }).toList();
+  }
 
   double get totalIncome {
-    return transactions.where((t) {
+    return monthlyTransactions.where((t) {
       if (t.type != 'Income') return false;
       // In all-wallets view, exclude internal transfers so income is not inflated
       if (_selectedWalletId == null && t.category == 'Transfer') return false;
@@ -37,7 +46,7 @@ class TransactionProvider with ChangeNotifier {
   }
 
   double get totalExpense {
-    return transactions.where((t) {
+    return monthlyTransactions.where((t) {
       if (t.type != 'Expense') return false;
       // In all-wallets view, exclude internal transfers so expense is not inflated
       if (_selectedWalletId == null && t.category == 'Transfer') return false;
@@ -71,6 +80,7 @@ class TransactionProvider with ChangeNotifier {
   Future<void> fetchTransactions() async {
     _allTransactions = await DatabaseHelper.instance.readAllTransactions();
     notifyListeners();
+    HomeWidgetHelper.syncWidget();
   }
 
   Future<void> addTransaction(TransactionModel transaction) async {
@@ -79,6 +89,7 @@ class TransactionProvider with ChangeNotifier {
     // Sort just to be safe
     _allTransactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
+    HomeWidgetHelper.syncWidget();
   }
 
   Future<void> processTransfer({
@@ -136,6 +147,7 @@ class TransactionProvider with ChangeNotifier {
     await DatabaseHelper.instance.delete(id);
     _allTransactions.removeWhere((t) => t.id == id);
     notifyListeners();
+    HomeWidgetHelper.syncWidget();
   }
 
   Future<void> updateTransaction(TransactionModel transaction) async {
@@ -145,12 +157,36 @@ class TransactionProvider with ChangeNotifier {
       _allTransactions[index] = transaction;
       _allTransactions.sort((a, b) => b.date.compareTo(a.date));
       notifyListeners();
+      HomeWidgetHelper.syncWidget();
     }
   }
 
-  Future<void> exportToExcel({List<dynamic> wallets = const []}) async {
-    if (_allTransactions.isNotEmpty) {
-      await ExcelExporter.exportToExcel(_allTransactions, wallets: wallets);
+  Future<String?> exportToExcel({List<dynamic> wallets = const []}) async {
+    // If in-memory transactions are empty, fetch from database first
+    if (_allTransactions.isEmpty) {
+      _allTransactions = await DatabaseHelper.instance.readAllTransactions();
+    }
+
+    final debts = await DatabaseHelper.instance.readAllDebts();
+    final goals = await DatabaseHelper.instance.readAllGoals();
+
+    if (_allTransactions.isEmpty && debts.isEmpty && goals.isEmpty) {
+      return 'No transactions available to export';
+    }
+
+    try {
+      final path = await ExcelExporter.exportToExcel(
+        _allTransactions,
+        wallets: wallets,
+        debts: debts,
+        goals: goals,
+      );
+      if (path == null) {
+        return 'Failed to export Excel';
+      }
+      return null; // success
+    } catch (e) {
+      return e.toString();
     }
   }
 

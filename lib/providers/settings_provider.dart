@@ -1,7 +1,8 @@
 
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:flutter/material.dart';
+import 'package:local_auth/local_auth.dart';
+import '../utils/haptic_helper.dart';
 
 class SettingsProvider with ChangeNotifier {
   bool _isPinEnabled = false;
@@ -10,7 +11,10 @@ class SettingsProvider with ChangeNotifier {
   bool _isReminderEnabled = false;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   String _language = 'id'; // Default to Indonesian
-
+  bool _isBiometricEnabled = false;
+  bool _isHapticEnabled = true;
+  bool _canCheckBiometrics = false;
+  final LocalAuthentication _localAuth = LocalAuthentication();
 
   bool get isPinEnabled => _isPinEnabled;
   String? get pin => _pin;
@@ -18,7 +22,9 @@ class SettingsProvider with ChangeNotifier {
   bool get isReminderEnabled => _isReminderEnabled;
   TimeOfDay get reminderTime => _reminderTime;
   String get language => _language;
-
+  bool get isBiometricEnabled => _isBiometricEnabled;
+  bool get isHapticEnabled => _isHapticEnabled;
+  bool get canCheckBiometrics => _canCheckBiometrics;
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -34,8 +40,51 @@ class SettingsProvider with ChangeNotifier {
     _reminderTime = TimeOfDay(hour: reminderHour, minute: reminderMinute);
     
     _language = prefs.getString('language') ?? 'id';
-
     
+    _isBiometricEnabled = prefs.getBool('isBiometricEnabled') ?? false;
+    _isHapticEnabled = prefs.getBool('isHapticEnabled') ?? true;
+    AppHaptics.enabled = _isHapticEnabled;
+
+    await checkBiometricSupport();
+    
+    notifyListeners();
+  }
+
+  Future<void> checkBiometricSupport() async {
+    try {
+      final canCheck = await _localAuth.canCheckBiometrics;
+      final isSupported = await _localAuth.isDeviceSupported();
+      _canCheckBiometrics = canCheck || isSupported;
+    } catch (_) {
+      _canCheckBiometrics = false;
+    }
+  }
+
+  Future<bool> authenticateBiometric({String reason = 'Authenticate to unlock'}) async {
+    try {
+      if (!_canCheckBiometrics) return false;
+      return await _localAuth.authenticate(
+        localizedReason: reason,
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> setBiometricEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    _isBiometricEnabled = enabled;
+    await prefs.setBool('isBiometricEnabled', enabled);
+    notifyListeners();
+  }
+
+  Future<void> setHapticEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    _isHapticEnabled = enabled;
+    AppHaptics.enabled = enabled;
+    await prefs.setBool('isHapticEnabled', enabled);
     notifyListeners();
   }
 
@@ -53,6 +102,8 @@ class SettingsProvider with ChangeNotifier {
     if (!enabled) {
       _pin = null;
       await prefs.remove('pin');
+      _isBiometricEnabled = false;
+      await prefs.setBool('isBiometricEnabled', false);
     }
     notifyListeners();
   }

@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import '../models/transaction.dart';
 import '../models/wallet.dart';
+import '../models/budget.dart';
+import '../models/goal.dart';
+import '../models/debt.dart';
+import '../models/recurring.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -70,6 +74,54 @@ CREATE TABLE wallets (
   type TEXT NOT NULL,
   balance REAL DEFAULT 0.0,
   currency TEXT DEFAULT 'Rp'
+)
+''');
+    await db.execute('''
+CREATE TABLE budgets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL UNIQUE,
+  amount REAL NOT NULL,
+  period TEXT NOT NULL DEFAULT 'monthly'
+)
+''');
+    await db.execute('''
+CREATE TABLE goals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  target_amount REAL NOT NULL,
+  current_amount REAL DEFAULT 0.0,
+  target_date TEXT,
+  currency TEXT DEFAULT 'Rp',
+  notes TEXT DEFAULT ''
+)
+''');
+    await db.execute('''
+CREATE TABLE debts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_name TEXT NOT NULL,
+  amount REAL NOT NULL,
+  paid_amount REAL DEFAULT 0.0,
+  type TEXT NOT NULL,
+  date TEXT NOT NULL,
+  due_date TEXT,
+  is_paid INTEGER DEFAULT 0,
+  notes TEXT DEFAULT '',
+  phone_number TEXT DEFAULT ''
+)
+''');
+    await db.execute('''
+CREATE TABLE recurring_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  amount REAL NOT NULL,
+  type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  wallet_id INTEGER DEFAULT 1,
+  frequency TEXT DEFAULT 'monthly',
+  due_day INTEGER DEFAULT 1,
+  next_due_date TEXT NOT NULL,
+  is_active INTEGER DEFAULT 1,
+  notes TEXT DEFAULT ''
 )
 ''');
     await _seedDefaultCategories(db);
@@ -177,7 +229,71 @@ CREATE TABLE wallets (
       }
     }
 
-    // 4. Ensure no NULL wallet_id exists
+    // 4. Budgets table
+    if (!await _tableExists(db, 'budgets')) {
+      await db.execute('''
+CREATE TABLE budgets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL UNIQUE,
+  amount REAL NOT NULL,
+  period TEXT NOT NULL DEFAULT 'monthly'
+)
+''');
+    }
+
+    // 5. Goals table
+    if (!await _tableExists(db, 'goals')) {
+      await db.execute('''
+CREATE TABLE goals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  target_amount REAL NOT NULL,
+  current_amount REAL DEFAULT 0.0,
+  target_date TEXT,
+  currency TEXT DEFAULT 'Rp',
+  notes TEXT DEFAULT ''
+)
+''');
+    }
+
+    // 6. Debts table
+    if (!await _tableExists(db, 'debts')) {
+      await db.execute('''
+CREATE TABLE debts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_name TEXT NOT NULL,
+  amount REAL NOT NULL,
+  paid_amount REAL DEFAULT 0.0,
+  type TEXT NOT NULL,
+  date TEXT NOT NULL,
+  due_date TEXT,
+  is_paid INTEGER DEFAULT 0,
+  notes TEXT DEFAULT '',
+  phone_number TEXT DEFAULT ''
+)
+''');
+    }
+
+    // 7. Recurring transactions table
+    if (!await _tableExists(db, 'recurring_transactions')) {
+      await db.execute('''
+CREATE TABLE recurring_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  amount REAL NOT NULL,
+  type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  wallet_id INTEGER DEFAULT 1,
+  frequency TEXT DEFAULT 'monthly',
+  due_day INTEGER DEFAULT 1,
+  next_due_date TEXT NOT NULL,
+  is_active INTEGER DEFAULT 1,
+  notes TEXT DEFAULT ''
+)
+''');
+    }
+
+    // 8. Ensure no NULL wallet_id exists
     await db.rawUpdate('UPDATE transactions SET wallet_id = 1 WHERE wallet_id IS NULL');
   }
 
@@ -312,6 +428,109 @@ CREATE TABLE wallets (
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  // --- BUDGET CRUD ---
+
+  Future<BudgetModel> createOrUpdateBudget(BudgetModel budget) async {
+    final db = await instance.database;
+    final existing = await db.query(
+      'budgets',
+      where: 'category = ?',
+      whereArgs: [budget.category],
+    );
+    if (existing.isNotEmpty) {
+      final id = existing.first['id'] as int;
+      final updated = budget.copyWith(id: id);
+      await db.update('budgets', updated.toMap(), where: 'id = ?', whereArgs: [id]);
+      return updated;
+    } else {
+      final id = await db.insert('budgets', budget.toMap());
+      return budget.copyWith(id: id);
+    }
+  }
+
+  Future<List<BudgetModel>> readAllBudgets() async {
+    final db = await instance.database;
+    final result = await db.query('budgets', orderBy: 'id ASC');
+    return result.map((json) => BudgetModel.fromMap(json)).toList();
+  }
+
+  Future<int> deleteBudget(int id) async {
+    final db = await instance.database;
+    return await db.delete('budgets', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- GOAL CRUD ---
+
+  Future<GoalModel> createGoal(GoalModel goal) async {
+    final db = await instance.database;
+    final id = await db.insert('goals', goal.toMap());
+    return goal.copyWith(id: id);
+  }
+
+  Future<List<GoalModel>> readAllGoals() async {
+    final db = await instance.database;
+    final result = await db.query('goals', orderBy: 'id ASC');
+    return result.map((json) => GoalModel.fromMap(json)).toList();
+  }
+
+  Future<int> updateGoal(GoalModel goal) async {
+    final db = await instance.database;
+    return await db.update('goals', goal.toMap(), where: 'id = ?', whereArgs: [goal.id]);
+  }
+
+  Future<int> deleteGoal(int id) async {
+    final db = await instance.database;
+    return await db.delete('goals', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- DEBT CRUD ---
+
+  Future<DebtModel> createDebt(DebtModel debt) async {
+    final db = await instance.database;
+    final id = await db.insert('debts', debt.toMap());
+    return debt.copyWith(id: id);
+  }
+
+  Future<List<DebtModel>> readAllDebts() async {
+    final db = await instance.database;
+    final result = await db.query('debts', orderBy: 'date DESC');
+    return result.map((json) => DebtModel.fromMap(json)).toList();
+  }
+
+  Future<int> updateDebt(DebtModel debt) async {
+    final db = await instance.database;
+    return await db.update('debts', debt.toMap(), where: 'id = ?', whereArgs: [debt.id]);
+  }
+
+  Future<int> deleteDebt(int id) async {
+    final db = await instance.database;
+    return await db.delete('debts', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- RECURRING CRUD ---
+
+  Future<RecurringModel> createRecurring(RecurringModel rec) async {
+    final db = await instance.database;
+    final id = await db.insert('recurring_transactions', rec.toMap());
+    return rec.copyWith(id: id);
+  }
+
+  Future<List<RecurringModel>> readAllRecurring() async {
+    final db = await instance.database;
+    final result = await db.query('recurring_transactions', orderBy: 'due_day ASC');
+    return result.map((json) => RecurringModel.fromMap(json)).toList();
+  }
+
+  Future<int> updateRecurring(RecurringModel rec) async {
+    final db = await instance.database;
+    return await db.update('recurring_transactions', rec.toMap(), where: 'id = ?', whereArgs: [rec.id]);
+  }
+
+  Future<int> deleteRecurring(int id) async {
+    final db = await instance.database;
+    return await db.delete('recurring_transactions', where: 'id = ?', whereArgs: [id]);
   }
 
   /// Checkpoint WAL to guarantee all data is committed to transactions.db

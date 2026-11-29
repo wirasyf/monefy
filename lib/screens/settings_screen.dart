@@ -9,6 +9,8 @@ import '../widgets/neu_card.dart';
 import '../widgets/neu_switch.dart';
 import '../utils/notification_helper.dart';
 import '../utils/translations.dart';
+import '../utils/haptic_helper.dart';
+import '../utils/home_widget_helper.dart';
 import 'category_management_screen.dart';
 import 'wallet_management_screen.dart';
 
@@ -31,13 +33,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Settings'.tr(context)),
+        automaticallyImplyLeading: Navigator.canPop(context),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: Container(color: theme.border, height: 3),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 84),
         children: [
           // --- ACCOUNT SECTION ---
           Text(
@@ -154,7 +157,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: settingsProvider.themeMode == ThemeMode.dark,
                     activeColor: theme.primary,
                     onChanged: (val) {
+                      AppHaptics.selection();
                       settingsProvider.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
+                    },
+                  ),
+                ),
+                _buildDivider(theme),
+                _buildSettingsTile(
+                  theme: theme,
+                  icon: Icons.vibration,
+                  title: 'Haptic Feedback'.tr(context),
+                  subtitle: 'Tactile vibration response on touches'.tr(context),
+                  trailingWidget: NeuSwitch(
+                    value: settingsProvider.isHapticEnabled,
+                    activeColor: theme.primary,
+                    onChanged: (val) {
+                      settingsProvider.setHapticEnabled(val);
+                      AppHaptics.selection();
                     },
                   ),
                 ),
@@ -257,6 +276,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // --- HOME SCREEN WIDGET SECTION ---
+          Text(
+            'HOME SCREEN WIDGET'.tr(context),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+          ),
+          const SizedBox(height: 10),
+          NeuCard(
+            color: theme.surface,
+            child: Column(
+              children: [
+                _buildSettingsTile(
+                  theme: theme,
+                  icon: Icons.widgets_outlined,
+                  title: 'Sync Balance to Widget'.tr(context),
+                  subtitle: 'Update live balance on Android home screen'.tr(context),
+                  onTap: () async {
+                    AppHaptics.light();
+                    await HomeWidgetHelper.syncWidget();
+                    if (!context.mounted) return;
+                    _showNotificationDialog(context, 'Widget balance updated!'.tr(context), theme);
+                  },
+                ),
+                _buildDivider(theme),
+                _buildSettingsTile(
+                  theme: theme,
+                  icon: Icons.info_outline,
+                  title: 'How to Add Widget'.tr(context),
+                  subtitle: 'How to place Monefy on your home screen'.tr(context),
+                  onTap: () {
+                    AppHaptics.light();
+                    _showHowToAddWidgetDialog(context, theme);
+                  },
+                ),
               ],
             ),
           ),
@@ -404,9 +461,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Export to Excel'.tr(context),
                   subtitle: 'Download your data as .xlsx file'.tr(context),
                   onTap: () async {
-                    await txProvider.exportToExcel(wallets: walletProvider.wallets);
+                    final error = await txProvider.exportToExcel(wallets: walletProvider.wallets);
                     if (!context.mounted) return;
-                    _showNotificationDialog(context, 'Excel Exported!'.tr(context), theme);
+                    if (error != null) {
+                      _showNotificationDialog(context, error.tr(context), theme, isError: true);
+                    } else {
+                      _showNotificationDialog(context, 'Excel Exported!'.tr(context), theme);
+                    }
                   },
                 ),
               ],
@@ -448,6 +509,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 if (settingsProvider.isPinEnabled) ...[
+                  if (settingsProvider.canCheckBiometrics) ...[
+                    _buildDivider(theme),
+                    _buildSettingsTile(
+                      theme: theme,
+                      icon: Icons.fingerprint,
+                      title: 'Biometric Unlock'.tr(context),
+                      subtitle: settingsProvider.isBiometricEnabled
+                          ? 'Unlock with Fingerprint or Face'.tr(context)
+                          : 'Enable biometric authentication'.tr(context),
+                      trailingWidget: NeuSwitch(
+                        value: settingsProvider.isBiometricEnabled,
+                        activeColor: theme.primary,
+                        onChanged: (val) async {
+                          AppHaptics.selection();
+                          if (val) {
+                            final success = await settingsProvider.authenticateBiometric(
+                              reason: 'Confirm biometric authentication to enable'.tr(context),
+                            );
+                            if (success) {
+                              await settingsProvider.setBiometricEnabled(true);
+                              if (context.mounted) {
+                                _showNotificationDialog(context, 'Biometric unlock enabled!'.tr(context), theme);
+                              }
+                            }
+                          } else {
+                            await settingsProvider.setBiometricEnabled(false);
+                            if (context.mounted) {
+                              _showNotificationDialog(context, 'Biometric unlock disabled'.tr(context), theme);
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                   _buildDivider(theme),
                   _buildSettingsTile(
                     theme: theme,
@@ -486,6 +581,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+
+  void _showHowToAddWidgetDialog(BuildContext context, NeuThemeExtension theme) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: theme.border, width: 3),
+          borderRadius: BorderRadius.circular(0),
+        ),
+        backgroundColor: theme.surface,
+        title: Row(
+          children: [
+            Icon(Icons.widgets_outlined, color: theme.primary, size: 24),
+            const SizedBox(width: 8),
+            Text(
+              'How to Add Widget'.tr(context),
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+        content: Text(
+          '1. Go to your phone\'s Home Screen.\n2. Tap and hold an empty space.\n3. Tap Widgets.\n4. Find Monefy and drag the widget to your screen.'.tr(context),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('OK'.tr(context), style: TextStyle(fontWeight: FontWeight.bold, color: theme.text)),
+          ),
         ],
       ),
     );

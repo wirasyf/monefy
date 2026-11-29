@@ -9,7 +9,9 @@ import '../providers/wallet_provider.dart';
 import '../providers/backup_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../widgets/neu_card.dart';
+import '../widgets/neu_calculator_sheet.dart';
 import '../utils/translations.dart';
+import '../utils/haptic_helper.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionModel? existingTransaction;
@@ -82,6 +84,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _onTypeChanged(String newType) async {
+    AppHaptics.selection();
     setState(() {
       _type = newType;
     });
@@ -103,6 +106,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Future<void> _submitData() async {
     if (_formKey.currentState!.validate()) {
       if (_type != 'Transfer' && _category == null) {
+        AppHaptics.error();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Please select a category'.tr(context))),
         );
@@ -111,6 +115,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       
       final rawAmount = _amountController.text.replaceAll('.', '');
       if (rawAmount.isEmpty) {
+        AppHaptics.error();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Please enter an amount'.tr(context))),
         );
@@ -123,6 +128,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
       if (_type == 'Transfer') {
         if (_walletId == _toWalletId) {
+          AppHaptics.error();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Source and destination wallets must be different'.tr(context))),
           );
@@ -154,6 +160,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
       
       if (mounted) {
+        AppHaptics.success();
         Provider.of<WalletProvider>(context, listen: false).fetchWallets();
         Provider.of<BackupProvider>(context, listen: false).backupDatabase(silent: true);
         Navigator.pop(context);
@@ -241,6 +248,55 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  void _openCalculatorModal() {
+    final currentDigits = _amountController.text.replaceAll(RegExp(r'[^\d]'), '');
+    final currentVal = double.tryParse(currentDigits) ?? 0.0;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => NeuCalculatorSheet(
+        initialValue: currentVal,
+        onResult: (result) {
+          final currencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: '', decimalDigits: 0);
+          setState(() {
+            _amountController.text = currencyFormat.format(result.toInt()).trim();
+          });
+        },
+      ),
+    );
+  }
+
+  void _addQuickAmount(double increment) {
+    AppHaptics.light();
+    final currentDigits = _amountController.text.replaceAll(RegExp(r'[^\d]'), '');
+    final current = double.tryParse(currentDigits) ?? 0.0;
+    final newTotal = (current + increment).toInt();
+    final currencyFormat = NumberFormat.currency(locale: 'id_ID', symbol: '', decimalDigits: 0);
+    setState(() {
+      _amountController.text = currencyFormat.format(newTotal).trim();
+    });
+  }
+
+  Widget _buildQuickIncrementChip(String label, double amount) {
+    final theme = NeuTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8.0),
+      child: GestureDetector(
+        onTap: () => _addQuickAmount(amount),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: NeuTheme.neuDecoration(context, color: theme.surface, offset: const Offset(2, 2)),
+          child: Text(
+            label,
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: theme.text),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = NeuTheme.of(context);
@@ -279,9 +335,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.arrow_downward_rounded, size: 16, color: theme.text),
+                            Icon(Icons.arrow_downward_rounded, size: 15, color: theme.text),
                             const SizedBox(width: 4),
-                            Text('Income'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Income'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -301,9 +362,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.arrow_upward_rounded, size: 16, color: theme.text),
+                            Icon(Icons.arrow_upward_rounded, size: 15, color: theme.text),
                             const SizedBox(width: 4),
-                            Text('Expense'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Expense'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -323,9 +389,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.swap_horiz_rounded, size: 16, color: theme.text),
+                            Icon(Icons.swap_horiz_rounded, size: 15, color: theme.text),
                             const SizedBox(width: 4),
-                            Text('Transfer'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Transfer'.tr(context), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -492,9 +563,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 const SizedBox(height: 24),
               ],
 
-              Text(
-                'AMOUNT'.tr(context),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'AMOUNT'.tr(context),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2),
+                  ),
+                  GestureDetector(
+                    onTap: _openCalculatorModal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.calculate_outlined, size: 16, color: theme.text),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Calculator'.tr(context),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Builder(
@@ -502,30 +592,63 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   final walletProvider = Provider.of<WalletProvider>(context, listen: false);
                   final selectedWallet = walletProvider.getWalletById(_walletId);
                   final currencySymbol = selectedWallet?.currency ?? 'Rp';
-                  return Container(
-                    decoration: NeuTheme.neuDecoration(context, color: theme.surface),
-                    child: TextFormField(
-                      controller: _amountController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [_RupiahInputFormatter()],
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
-                      decoration: InputDecoration(
-                        prefixText: '$currencySymbol  ',
-                        prefixStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
-                        hintText: '0',
-                        hintStyle: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w900, fontSize: 24),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: NeuTheme.neuDecoration(context, color: theme.surface),
+                          child: TextFormField(
+                            controller: _amountController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [_RupiahInputFormatter()],
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
+                            decoration: InputDecoration(
+                              prefixText: '$currencySymbol  ',
+                              prefixStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: theme.text),
+                              hintText: '0',
+                              hintStyle: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w900, fontSize: 24),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            ),
+                            validator: (val) {
+                              if (val == null || val.isEmpty) return 'Enter amount'.tr(context);
+                              final raw = val.replaceAll('.', '');
+                              if (double.tryParse(raw) == null) return 'Enter a valid number'.tr(context);
+                              return null;
+                            },
+                          ),
+                        ),
                       ),
-                      validator: (val) {
-                        if (val == null || val.isEmpty) return 'Enter amount'.tr(context);
-                        final raw = val.replaceAll('.', '');
-                        if (double.tryParse(raw) == null) return 'Enter a valid number'.tr(context);
-                        return null;
-                      },
-                    ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: _openCalculatorModal,
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: NeuTheme.neuDecoration(context, color: theme.secondary),
+                          child: Center(
+                            child: Icon(Icons.calculate, color: theme.text, size: 28),
+                          ),
+                        ),
+                      ),
+                    ],
                   );
                 },
+              ),
+              const SizedBox(height: 10),
+
+              // Quick increment chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildQuickIncrementChip('+10 rb', 10000),
+                    _buildQuickIncrementChip('+20 rb', 20000),
+                    _buildQuickIncrementChip('+50 rb', 50000),
+                    _buildQuickIncrementChip('+100 rb', 100000),
+                    _buildQuickIncrementChip('+500 rb', 500000),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
 

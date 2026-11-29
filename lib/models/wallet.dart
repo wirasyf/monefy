@@ -1,10 +1,10 @@
 class WalletModel {
   final int? id;
   final String name;
-  final String type; // Cash, Bank, E-Wallet
-  final double balance; // Initial balance
-  final double currentBalance; // Computed balance (Initial + Income - Expense)
-  final String currency; // Custom currency symbol, e.g. Rp, $, €
+  final String type;
+  final double balance; 
+  final double currentBalance; 
+  final String currency; 
 
   WalletModel({
     this.id,

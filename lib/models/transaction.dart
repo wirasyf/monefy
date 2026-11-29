@@ -1,7 +1,7 @@
 class TransactionModel {
   final int? id;
   final DateTime date;
-  final String type; // 'Income' or 'Expense'
+  final String type; 
   final String category;
   final double amount;
   final String notes;

@@ -26,6 +26,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
   permission_handler: ^11.3.0
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:

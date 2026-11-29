@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/neubrutalism_theme.dart';
 import '../utils/translations.dart';
+import '../utils/haptic_helper.dart';
 
 class PinScreen extends StatefulWidget {
   final VoidCallback onUnlock;
@@ -17,7 +18,29 @@ class _PinScreenState extends State<PinScreen> {
   String _enteredPin = '';
   bool _hasError = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tryBiometricUnlock();
+    });
+  }
+
+  Future<void> _tryBiometricUnlock() async {
+    final settings = Provider.of<SettingsProvider>(context, listen: false);
+    if (settings.isPinEnabled && settings.isBiometricEnabled && settings.canCheckBiometrics) {
+      final success = await settings.authenticateBiometric(
+        reason: 'Scan fingerprint or face to unlock Monefy'.tr(context),
+      );
+      if (success && mounted) {
+        AppHaptics.success();
+        widget.onUnlock();
+      }
+    }
+  }
+
   void _onKeyPress(String key) {
+    AppHaptics.medium();
     if (_enteredPin.length < 4) {
       setState(() {
         _enteredPin += key;
@@ -31,6 +54,7 @@ class _PinScreenState extends State<PinScreen> {
   }
 
   void _onDelete() {
+    AppHaptics.light();
     if (_enteredPin.isNotEmpty) {
       setState(() {
         _enteredPin = _enteredPin.substring(0, _enteredPin.length - 1);
@@ -42,8 +66,10 @@ class _PinScreenState extends State<PinScreen> {
   void _verifyPin() {
     final settings = Provider.of<SettingsProvider>(context, listen: false);
     if (settings.pin == _enteredPin) {
+      AppHaptics.success();
       widget.onUnlock();
     } else {
+      AppHaptics.error();
       setState(() {
         _hasError = true;
         _enteredPin = '';
@@ -54,6 +80,9 @@ class _PinScreenState extends State<PinScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = NeuTheme.of(context);
+    final settings = Provider.of<SettingsProvider>(context);
+    final showBiometricButton = settings.isBiometricEnabled && settings.canCheckBiometrics;
+
     return Scaffold(
       backgroundColor: theme.background,
       body: SafeArea(
@@ -109,7 +138,7 @@ class _PinScreenState extends State<PinScreen> {
                 childAspectRatio: 1.2,
                 children: [
                   for (var i = 1; i <= 9; i++) _buildKey(i.toString(), theme),
-                  const SizedBox(), // Empty space
+                  showBiometricButton ? _buildBiometricKey(theme) : const SizedBox(),
                   _buildKey('0', theme),
                   _buildDeleteKey(theme),
                 ],
@@ -131,6 +160,18 @@ class _PinScreenState extends State<PinScreen> {
             label,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBiometricKey(NeuThemeExtension theme) {
+    return GestureDetector(
+      onTap: _tryBiometricUnlock,
+      child: Container(
+        decoration: NeuTheme.neuDecoration(context, color: theme.primary),
+        child: Center(
+          child: Icon(Icons.fingerprint, size: 30, color: theme.text),
         ),
       ),
     );
